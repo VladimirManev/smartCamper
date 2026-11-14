@@ -97,7 +97,7 @@ export function SleepScenePanel({ onApply, onBack }) {
             value={options.bedroomOffSeconds}
             onValueChange={(bedroomOffSeconds) => onChange({ ...options, bedroomOffSeconds })}
             stepOptions={SLEEP_BEDROOM_OFF_OPTIONS}
-            label="Bedroom 60% → off"
+            label="Bed 60% + display"
             formatValue={formatBedroomOffDuration}
             decreaseAriaLabel="Decrease bedroom off time"
             increaseAriaLabel="Increase bedroom off time"

@@ -341,6 +341,17 @@ export function applyAllOffScene(
  * @property {number} bedroomOffSeconds
  */
 
+/**
+ * @typedef {Object} SleepSceneContext
+ * @property {Function} sendLEDCommand
+ * @property {Function} sendApplianceCommand
+ * @property {Object} ledStrips
+ * @property {Object} relays
+ * @property {Object} appliances
+ * @property {boolean} [isAcChargerLive]
+ * @property {Function} [onBedroomOff] - tablet display off, same moment as bedroom strip off
+ */
+
 function getSleepLightsOffExceptBedroomPlan(ledStrips, relays, skipBathroom = true) {
   const stripIndices = [];
   for (const index of LIGHTING_GROUP_STRIP_INDICES) {
@@ -355,10 +366,10 @@ function getSleepLightsOffExceptBedroomPlan(ledStrips, relays, skipBathroom = tr
 }
 
 /**
- * Sleep: off appliances/lights (except bedroom + bathroom), bathroom AUTO @ 10%, bedroom @ 60%, then bedroom off after chosen delay.
+ * Sleep: off appliances/lights (except bedroom + bathroom), bathroom AUTO @ 10%, bedroom @ 60%, then bedroom and tablet display off after chosen delay.
  * Returns cleanup to cancel the bedroom off timer (e.g. when re-applying Sleep).
  *
- * @param {Object} ctx
+ * @param {SleepSceneContext} ctx
  * @param {SleepScenePayload} options
  * @returns {() => void}
  */
@@ -370,6 +381,7 @@ export function applySleepScene(
     relays,
     appliances,
     isAcChargerLive = false,
+    onBedroomOff,
   },
   options
 ) {
@@ -435,6 +447,7 @@ export function applySleepScene(
 
     bedroomOffTimer = window.setTimeout(() => {
       sendLEDCommand({ type: "strip", index: STRIP_INDEX.bedroom, action: "off" });
+      onBedroomOff?.();
     }, offDelayMs);
   }
 

@@ -1380,6 +1380,8 @@ function App() {
   }, []);
 
   const sleepSceneCleanupRef = useRef(null);
+  const turnDisplayOffRef = useRef(turnDisplayOff);
+  turnDisplayOffRef.current = turnDisplayOff;
 
   const handleApplySleep = useCallback((options) => {
     if (sleepSceneCleanupRef.current) {
@@ -1387,7 +1389,12 @@ function App() {
       sleepSceneCleanupRef.current = null;
     }
     sleepSceneCleanupRef.current = applySleepScene(
-      driveSceneContextRef.current,
+      {
+        ...driveSceneContextRef.current,
+        onBedroomOff: () => {
+          turnDisplayOffRef.current();
+        },
+      },
       options,
     );
   }, []);
