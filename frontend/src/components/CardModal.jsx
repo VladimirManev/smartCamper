@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useEffect, useRef, useState } from "react";
+
+/** Empty until CardModal commits, then the node beside the close button. */
+export const ModalHeaderSlotContext = createContext(null);
 
 /**
  * CardModal Component
@@ -11,10 +14,12 @@ import { useEffect, useRef, useState } from "react";
  * @param {boolean} props.isNested - Whether this is a nested modal (not the top one)
  * @param {number} props.zIndex - Z-index for the modal
  * @param {boolean} [props.compact] - Shorter dialog (confirmations)
+ * @param {boolean} [props.large] - About 90% of the viewport (charts)
  */
-export const CardModal = ({ isOpen, onClose, title, children, isNested = false, zIndex = 1000, compact = false }) => {
+export const CardModal = ({ isOpen, onClose, title, children, isNested = false, zIndex = 1000, compact = false, large = false }) => {
   const modalRef = useRef(null);
   const overlayRef = useRef(null);
+  const [headerSlot, setHeaderSlot] = useState(null);
   const [isClosing, setIsClosing] = useState(false);
   const pointerTriggeredCloseRef = useRef(false);
 
@@ -108,8 +113,9 @@ export const CardModal = ({ isOpen, onClose, title, children, isNested = false, 
   if (!isOpen) return null;
 
   return (
+    <ModalHeaderSlotContext.Provider value={headerSlot}>
     <div 
-      className={`modal-overlay ${isClosing ? "closing" : ""} ${isNested ? "nested" : ""}`}
+      className={`modal-overlay ${large ? "modal-overlay--large" : ""} ${isClosing ? "closing" : ""} ${isNested ? "nested" : ""}`}
       ref={overlayRef} 
       onPointerDown={(event) => {
         if (event.target === overlayRef.current && !isNested && onClose) {
@@ -123,12 +129,14 @@ export const CardModal = ({ isOpen, onClose, title, children, isNested = false, 
       style={{ zIndex }}
     >
       <div 
-        className={`modal-container ${compact ? "modal-container--compact" : ""} ${isClosing ? "closing" : ""} ${isNested ? "nested" : ""}`}
+        className={`modal-container ${large ? "modal-container--large" : ""} ${compact ? "modal-container--compact" : ""} ${isClosing ? "closing" : ""} ${isNested ? "nested" : ""}`}
         ref={modalRef} 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
+          <div className="modal-header__actions">
+            <div className="modal-header__slot" ref={setHeaderSlot} />
           {!isNested && (
             <button
               className="modal-close-button"
@@ -166,10 +174,12 @@ export const CardModal = ({ isOpen, onClose, title, children, isNested = false, 
             </svg>
           </button>
           )}
+          </div>
         </div>
         <div className="modal-content">{children}</div>
       </div>
     </div>
+    </ModalHeaderSlotContext.Provider>
   );
 };
 

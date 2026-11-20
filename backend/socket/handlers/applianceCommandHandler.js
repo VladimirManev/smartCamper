@@ -5,7 +5,10 @@
  * Fridge power (index 2) is on module-6; other relays stay on module-5.
  */
 
+const { getEventLog } = require("../../src/history/EventLog");
+
 const FRIDGE_RELAY_INDEX = 2;
+const DISPLAY_RELAY_INDEX = 6;
 
 const applianceCommandHandler = (socket, aedes, data) => {
   console.log("🔌 Appliance Command received:", data);
@@ -34,6 +37,8 @@ const applianceCommandHandler = (socket, aedes, data) => {
       return;
     }
     mqttTopic = "smartcamper/commands/module-5/boiler/once";
+    const events = getEventLog();
+    events?.note("boiler-mode", events.commandOrigin(data.origin));
     mqttPayload = JSON.stringify({ value });
   } else if (
     data.type === "relay" &&
@@ -44,6 +49,11 @@ const applianceCommandHandler = (socket, aedes, data) => {
       mqttTopic = `smartcamper/commands/module-6/fridge/power/${data.action}`;
     } else {
       mqttTopic = `smartcamper/commands/module-5/relay/${data.index}/${data.action}`;
+    }
+    if (data.index !== DISPLAY_RELAY_INDEX) {
+      const events = getEventLog();
+      const key = data.index === 4 ? "boiler-mode" : `appliance:${data.index}`;
+      events?.note(key, events.commandOrigin(data.origin));
     }
   } else {
     console.log("❌ Invalid appliance command:", data);

@@ -193,6 +193,7 @@ function BatteryNodeDevice({ label }) {
  * @param {boolean} [props.dataOffline] - no fresh Victron signal (stale or never seen)
  * @param {string|null} [props.statusLabel] - badge text (OFF / BULK / ABS / FLOAT / …)
  * @param {boolean} props.disabled
+ * @param {Function} [props.onClick] - open the charging chart
  */
 export function BatteryNodeCard({
   label,
@@ -205,6 +206,7 @@ export function BatteryNodeCard({
   dataOffline = false,
   statusLabel = null,
   disabled = false,
+  onClick,
 }) {
   const hasDiagramIcon = iconKind === "solar" || iconKind === "alternator" || iconKind === "dc-loads";
 
@@ -231,9 +233,23 @@ export function BatteryNodeCard({
         "battery-node-card",
         disabled && "battery-node-card--disabled",
         dataOffline && "battery-node-card--offline",
+        onClick && "battery-node-card--link",
       ]
         .filter(Boolean)
         .join(" ")}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
     >
       {badgeText && !disabled && (
         <span

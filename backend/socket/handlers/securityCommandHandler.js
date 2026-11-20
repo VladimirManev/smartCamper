@@ -3,6 +3,8 @@
  * Forwards frontend security commands to module-8 over MQTT.
  */
 
+const { getEventLog } = require("../../src/history/EventLog");
+
 const MODULE_ID = "module-8";
 
 const securityCommandHandler = (socket, aedes, data) => {
@@ -22,6 +24,9 @@ const securityCommandHandler = (socket, aedes, data) => {
     console.log("❌ Invalid security command action:", data.action);
     return;
   }
+
+  const events = getEventLog();
+  events?.note(data.zone === 1 ? "alarm" : "perimeter", events.commandOrigin(data.origin));
 
   const mqttTopic = `smartcamper/commands/${MODULE_ID}/zone/${data.zone}/${data.action}`;
   let mqttPayload = "{}";

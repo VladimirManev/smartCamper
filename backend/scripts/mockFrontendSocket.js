@@ -10,13 +10,14 @@
  *   VITE_MOCK_BACKEND=false  +  VITE_USE_PI_BACKEND=true  →  http://192.168.4.1:3000
  *
  * Default URL: http://localhost:3100 (override with MOCK_SOCKET_PORT)
- * Also serves GET /api/history/readings?metric=soc&hours=24 (synthetic SOC curve).
+ * Also serves GET /api/history/readings?metric=soc|solar_w|current|indoor_temp&hours=24.
  * MOCK_CONNECT_DELAY_MS — wait before first emit burst (default 450).
  * MOCK_AUTOTERM_SCENARIO — locked-vent | locked-thermo | error (optional start state).
  */
 
 const http = require("http");
 const { Server } = require("socket.io");
+const { parseEventFilter, eventMatches } = require("../src/history/eventFilters");
 
 const PORT = Number(process.env.MOCK_SOCKET_PORT || 3100);
 const AC_CHARGER_CYCLE_MS = 15000;
@@ -38,13 +39,14 @@ let lastLoggedAcPhase = null;
  * @returns {Array<{ ts: number, value: number }>}
  */
 function buildMockSocPoints(hours = 24) {
-  const safeHours = Math.min(Math.max(Number(hours) || 24, 1), 24 * 30);
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
   const now = Date.now();
   const spanMs = safeHours * 60 * 60 * 1000;
   const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
   const points = [];
 
-  for (let ts = start; ts <= now; ts += HISTORY_STEP_MS) {
+  for (let ts = start; ts <= now; ts += stepMs) {
     const t = ts / 1000;
     const soc = Math.round(
       72 + Math.sin(t / 9000) * 16 + Math.sin(t / 3200) * 5
@@ -67,6 +69,240 @@ function buildMockSocPoints(hours = 24) {
   }
 
   return points;
+}
+
+/**
+ * Synthetic indoor humidity (%).
+ * @param {number} hours
+ * @returns {Array<{ ts: number, value: number }>}
+ */
+function buildMockHumidityPoints(hours = 24) {
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
+  const now = Date.now();
+  const spanMs = safeHours * 60 * 60 * 1000;
+  const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
+  const points = [];
+
+  const humidityAt = (ts) => {
+    const value = Math.round(52 + Math.sin(ts / 8000000) * 14 + Math.sin(ts / 1800000) * 4);
+    return Math.min(90, Math.max(25, value));
+  };
+
+  for (let ts = start; ts <= now; ts += stepMs) {
+    points.push({ ts, value: humidityAt(ts) });
+  }
+  if (points.length === 0 || points[points.length - 1].ts !== now) {
+    points.push({ ts: now, value: humidityAt(now) });
+  }
+  return points;
+}
+
+/**
+ * Synthetic solar power (W). Zero at night, a midday peak.
+ * @param {number} hours
+ * @returns {Array<{ ts: number, value: number }>}
+ */
+function buildMockSolarPoints(hours = 24) {
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
+  const now = Date.now();
+  const spanMs = safeHours * 60 * 60 * 1000;
+  const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
+  const points = [];
+
+  const wattsAt = (ts) => {
+    const d = new Date(ts);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    const daylight = Math.max(0, Math.sin(((hour - 6) / 12) * Math.PI));
+    const cloud = 0.82 + 0.18 * Math.sin(ts / 1800000);
+    return Math.round(460 * daylight * cloud);
+  };
+
+  for (let ts = start; ts <= now; ts += stepMs) {
+    points.push({ ts, value: wattsAt(ts) });
+  }
+
+  if (points.length === 0 || points[points.length - 1].ts !== now) {
+    points.push({ ts: now, value: wattsAt(now) });
+  }
+
+  return points;
+}
+
+/**
+ * Synthetic battery current (A). Positive charges, negative discharges.
+ * @param {number} hours
+ * @returns {Array<{ ts: number, value: number }>}
+ */
+function buildMockCurrentPoints(hours = 24) {
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
+  const now = Date.now();
+  const spanMs = safeHours * 60 * 60 * 1000;
+  const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
+  const points = [];
+
+  const ampsAt = (ts) => {
+    const t = ts / 1000;
+    const amps = Math.round(-25 + Math.sin(t / 4800) * 85 + Math.sin(t / 1300) * 35);
+    return Math.max(-190, Math.min(90, amps));
+  };
+
+  for (let ts = start; ts <= now; ts += stepMs) {
+    points.push({ ts, value: ampsAt(ts) });
+  }
+
+  if (points.length === 0 || points[points.length - 1].ts !== now) {
+    points.push({ ts: now, value: ampsAt(now) });
+  }
+
+  return points;
+}
+
+/**
+ * Charging currents (A) that share one timeline: solar, DC-DC, shore, total.
+ * @param {number} hours
+ * @returns {{ solar_a: Array<{ts:number,value:number}>, orion_output_a: Array<{ts:number,value:number}>, shore_a: Array<{ts:number,value:number}>, charge_a: Array<{ts:number,value:number}> }}
+ */
+function buildMockChargingPoints(hours = 24) {
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
+  const now = Date.now();
+  const spanMs = safeHours * 60 * 60 * 1000;
+  const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
+  const series = {
+    solar_a: [],
+    orion_output_a: [],
+    shore_a: [],
+    charge_a: [],
+  };
+
+  const push = (ts) => {
+    const d = new Date(ts);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    const sun = Math.max(0, Math.sin(((hour - 6) / 12) * Math.PI));
+    const solar = Math.round(26 * sun);
+    const dc = Math.max(0, Math.round(10 + Math.sin(ts / 5000000) * 8));
+    const shore = Math.max(0, Math.round(7 + Math.sin(ts / 8000000) * 6));
+    series.solar_a.push({ ts, value: solar });
+    series.orion_output_a.push({ ts, value: dc });
+    series.shore_a.push({ ts, value: shore });
+    series.charge_a.push({ ts, value: solar + dc + shore });
+  };
+
+  for (let ts = start; ts <= now; ts += stepMs) {
+    push(ts);
+  }
+  if (series.solar_a.length === 0 || series.solar_a[series.solar_a.length - 1].ts !== now) {
+    push(now);
+  }
+  return series;
+}
+
+/**
+ * Temperatures (°C) on one timeline: cabin, outside, battery, boiler bottom.
+ * @param {number} hours
+ * @returns {{ indoor_temp: Array<{ts:number,value:number}>, outdoor_temp: Array<{ts:number,value:number}>, battery_temp: Array<{ts:number,value:number}>, boiler_bottom: Array<{ts:number,value:number}> }}
+ */
+function buildMockTemperaturePoints(hours = 24) {
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
+  const now = Date.now();
+  const spanMs = safeHours * 60 * 60 * 1000;
+  const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
+  const series = {
+    indoor_temp: [],
+    outdoor_temp: [],
+    battery_temp: [],
+    boiler_bottom: [],
+  };
+
+  const push = (ts) => {
+    const d = new Date(ts);
+    const hour = d.getHours() + d.getMinutes() / 60;
+    const daylight = Math.max(0, Math.sin(((hour - 6) / 12) * Math.PI));
+    const outdoor = Math.round((-6 + daylight * 22) * 10) / 10;
+    const indoor = Math.round((21 + Math.sin(ts / 7000000) * 1.6) * 10) / 10;
+    const battery = Math.round((23 + Math.sin(ts / 9000000) * 5) * 10) / 10;
+    const boiler = Math.round((40 + Math.sin(ts / 4000000) * 18) * 10) / 10;
+    series.indoor_temp.push({ ts, value: indoor });
+    series.outdoor_temp.push({ ts, value: outdoor });
+    series.battery_temp.push({ ts, value: battery });
+    series.boiler_bottom.push({ ts, value: boiler });
+  };
+
+  for (let ts = start; ts <= now; ts += stepMs) {
+    push(ts);
+  }
+  if (series.indoor_temp.length === 0 || series.indoor_temp[series.indoor_temp.length - 1].ts !== now) {
+    push(now);
+  }
+  return series;
+}
+
+/**
+ * Tank levels (%). Fresh has a gap so the chart leaves that stretch blank.
+ * @param {number} hours
+ */
+function buildMockTankPoints(hours = 24) {
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
+  const now = Date.now();
+  const spanMs = safeHours * 60 * 60 * 1000;
+  const start = now - spanMs;
+  const stepMs = safeHours <= 1 ? 60 * 1000 : safeHours <= 6 ? 5 * 60 * 1000 : HISTORY_STEP_MS;
+  const holeStart = start + spanMs * 0.35;
+  const holeEnd = holeStart + Math.min(3 * 60 * 60 * 1000, spanMs * 0.25);
+  const series = { fresh_level: [], gray_level: [], toilet_level: [] };
+
+  const push = (ts) => {
+    const fresh = Math.round(70 - ((ts - start) / spanMs) * 28);
+    const gray = Math.round(20 + ((ts - start) / spanMs) * 35);
+    const toilet = Math.round(40 + Math.sin(ts / 8000000) * 15);
+    if (ts < holeStart || ts > holeEnd) {
+      series.fresh_level.push({ ts, value: Math.max(0, Math.min(100, fresh)) });
+    }
+    series.gray_level.push({ ts, value: Math.max(0, Math.min(100, gray)) });
+    series.toilet_level.push({ ts, value: Math.max(0, Math.min(100, toilet)) });
+  };
+
+  for (let ts = start; ts <= now; ts += stepMs) push(ts);
+  if (series.gray_level.length === 0 || series.gray_level[series.gray_level.length - 1].ts !== now) {
+    push(now);
+  }
+  return series;
+}
+
+/**
+ * Sample on/off rows so the events table can be reviewed locally.
+ * @returns {Array<{ ts: number, name: string, state: "on"|"off", origin: "dashboard"|"button"|"auto" }>}
+ */
+function buildMockEvents() {
+  const now = Date.now();
+  const at = (hoursAgo, minutesAgo) => now - (hoursAgo * 60 + minutesAgo) * 60 * 1000;
+  const rows = [
+    { ts: at(0, 12), name: "Main light", state: "off", origin: "Cinema" },
+    { ts: at(0, 12), name: "Pump", state: "off", origin: "Cinema" },
+    { ts: at(1, 6), name: "Alarm", state: "siren", origin: null, details: "Driver" },
+    { ts: at(1, 6), name: "Door", state: "open", origin: null, details: "Driver" },
+    { ts: at(2, 20), name: "Heater", state: "error", origin: null, details: "Flame sensor" },
+    { ts: at(2, 35), name: "Heater", state: "on", origin: "auto" },
+    { ts: at(3, 10), name: "Heater", state: "Comfort", origin: "dashboard" },
+    { ts: at(4, 12), name: "Boiler", state: "off", origin: "auto", details: "Thermostat" },
+    { ts: at(8, 20), name: "Fridge", state: "on", origin: "button" },
+    { ts: at(20, 40), name: "Perimeter", state: "motion", origin: null, details: "Left rear" },
+    { ts: at(22, 5), name: "Alarm", state: "armed", origin: "dashboard" },
+  ];
+  for (let i = 0; i < 110; i += 1) {
+    rows.push({
+      ts: at(30 + Math.floor(i / 3), (i % 3) * 15),
+      name: i % 2 === 0 ? "Door" : "Pump",
+      state: i % 2 === 0 ? "closed" : "off",
+      origin: "button",
+      details: i % 2 === 0 ? "Rear" : "",
+    });
+  }
+  return rows.map((row, index) => ({ ...row, id: rows.length - index }));
 }
 
 /**
@@ -93,6 +329,38 @@ function handleHistoryHttp(req, res) {
     return true;
   }
 
+  if (url.pathname === "/api/history/events") {
+    if (req.method !== "GET") {
+      res.writeHead(405, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+      return true;
+    }
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 100, 1), 500);
+    const beforeTsRaw = url.searchParams.get("beforeTs");
+    const beforeIdRaw = url.searchParams.get("beforeId");
+    const filter = parseEventFilter({
+      what: url.searchParams.get("what"),
+      from: url.searchParams.get("from"),
+      fromTs: url.searchParams.get("fromTs"),
+      toTs: url.searchParams.get("toTs"),
+    });
+    let events = buildMockEvents()
+      .filter((row) => eventMatches(row, filter))
+      .sort((a, b) => b.ts - a.ts || b.id - a.id);
+    if (beforeTsRaw != null && beforeIdRaw != null) {
+      const beforeTs = Number(beforeTsRaw);
+      const beforeId = Number(beforeIdRaw);
+      if (Number.isFinite(beforeTs) && Number.isFinite(beforeId)) {
+        events = events.filter(
+          (row) => row.ts < beforeTs || (row.ts === beforeTs && row.id < beforeId)
+        );
+      }
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ events: events.slice(0, limit) }));
+    return true;
+  }
+
   if (url.pathname !== "/api/history/readings") {
     return false;
   }
@@ -106,22 +374,65 @@ function handleHistoryHttp(req, res) {
   const metric = (url.searchParams.get("metric") || "").trim();
   const hours = Number(url.searchParams.get("hours") || 24);
 
-  if (metric !== "soc") {
+  const series =
+    metric === "soc"
+      ? { unit: "%", points: buildMockSocPoints }
+      : metric === "solar_w"
+        ? { unit: "W", points: buildMockSolarPoints }
+        : metric === "current"
+          ? { unit: "A", points: buildMockCurrentPoints }
+          : metric === "indoor_humidity"
+            ? { unit: "%", points: buildMockHumidityPoints }
+            : null;
+
+  const charging = buildMockChargingPoints(hours);
+  const chargingSeries =
+    metric === "solar_a" ||
+    metric === "orion_output_a" ||
+    metric === "shore_a" ||
+    metric === "charge_a"
+      ? { unit: "A", points: charging[metric] }
+      : null;
+
+  const temps = buildMockTemperaturePoints(hours);
+  const tempSeries =
+    metric === "indoor_temp" ||
+    metric === "outdoor_temp" ||
+    metric === "battery_temp" ||
+    metric === "boiler_bottom"
+      ? { unit: "°C", points: temps[metric] }
+      : null;
+
+  const tanks = buildMockTankPoints(hours);
+  const tankSeries =
+    metric === "fresh_level" || metric === "gray_level" || metric === "toilet_level"
+      ? { unit: "%", points: tanks[metric] }
+      : null;
+
+  const resolved = series
+    ? {
+        unit: series.unit,
+        points: series.points(Math.min(Math.max(hours || 24, 0.5), 24 * 30)),
+      }
+      : chargingSeries || tempSeries || tankSeries;
+
+  if (!resolved) {
     res.writeHead(400, { "Content-Type": "application/json" });
     res.end(
       JSON.stringify({
-        error: "Mock history only supports metric=soc",
+        error:
+          "Mock history supports the logged metrics, including tank levels and indoor humidity",
       })
     );
     return true;
   }
 
-  const safeHours = Math.min(Math.max(hours || 24, 1), 24 * 30);
+  const safeHours = Math.min(Math.max(hours || 24, 0.5), 24 * 30);
   const body = {
-    metric: "soc",
-    unit: "%",
+    metric,
+    unit: resolved.unit,
     hours: safeHours,
-    points: buildMockSocPoints(safeHours),
+    points: resolved.points,
   };
 
   res.writeHead(200, { "Content-Type": "application/json" });
@@ -422,7 +733,57 @@ function applyAutotermScenario(state) {
   return state;
 }
 
-function handleMockAutotermCommand(socket, state, payload) {
+function createInitialClimateState() {
+  return { mode: "manual", targetTemp: 20, manualPower: 5, enabled: true };
+}
+
+function emitClimateSettings(socket, climate) {
+  socket.emit("climateSettings", { ...climate });
+}
+
+function applyClimateSettings(climate, partial, heaterState) {
+  if (!partial || typeof partial !== "object") {
+    return false;
+  }
+  const next = { ...climate };
+  if (partial.mode === "manual" || partial.mode === "eco" || partial.mode === "comfort") {
+    next.mode = partial.mode;
+  }
+  if (
+    (partial.mode === "eco" || partial.mode === "comfort") &&
+    partial.mode !== climate.mode
+  ) {
+    const active =
+      heaterState === "starting" ||
+      heaterState === "running" ||
+      heaterState === "running?";
+    next.enabled = active;
+  }
+  if (Number.isInteger(partial.targetTemp) && partial.targetTemp >= 5 && partial.targetTemp <= 30) {
+    next.targetTemp = partial.targetTemp;
+  }
+  if (Number.isInteger(partial.manualPower) && partial.manualPower >= 1 && partial.manualPower <= 10) {
+    next.manualPower = partial.manualPower;
+  }
+  if (typeof partial.enabled === "boolean" && partial.mode !== "eco" && partial.mode !== "comfort") {
+    next.enabled = partial.enabled;
+  }
+  const changed =
+    next.mode !== climate.mode ||
+    next.targetTemp !== climate.targetTemp ||
+    next.manualPower !== climate.manualPower ||
+    next.enabled !== climate.enabled;
+  if (!changed) {
+    return false;
+  }
+  climate.mode = next.mode;
+  climate.targetTemp = next.targetTemp;
+  climate.manualPower = next.manualPower;
+  climate.enabled = next.enabled;
+  return true;
+}
+
+function handleMockAutotermCommand(socket, state, climate, payload) {
   if (!payload || payload.type !== "autoterm" || !payload.action) {
     return;
   }
@@ -435,7 +796,9 @@ function handleMockAutotermCommand(socket, state, payload) {
     state.lockReason = null;
     state.errorCode = 0;
     state.error = null;
+    climate.enabled = false;
     emitAutotermStatus(socket, state);
+    emitClimateSettings(socket, climate);
     return;
   }
 
@@ -445,7 +808,7 @@ function handleMockAutotermCommand(socket, state, payload) {
 
   if (action === "start") {
     const power =
-      typeof payload.power === "number" && payload.power >= 1 && payload.power <= 9
+      typeof payload.power === "number" && payload.power >= 1 && payload.power <= 10
         ? payload.power
         : state.power || 5;
     state.power = power;
@@ -454,7 +817,9 @@ function handleMockAutotermCommand(socket, state, payload) {
     state.heaterTemp = Math.max(state.heaterTemp || 28, 35);
     state.errorCode = 0;
     state.error = null;
+    climate.enabled = true;
     emitAutotermStatus(socket, state);
+    emitClimateSettings(socket, climate);
     return;
   }
 
@@ -466,7 +831,7 @@ function handleMockAutotermCommand(socket, state, payload) {
       return;
     }
     const power = payload.power;
-    if (typeof power !== "number" || power < 1 || power > 9) {
+    if (typeof power !== "number" || power < 1 || power > 10) {
       return;
     }
     state.power = power;
@@ -1137,12 +1502,114 @@ function emitApplianceStatus(socket, applianceState) {
   });
 }
 
-function handleMockApplianceCommand(socket, applianceState, fridgeState, payload) {
+function randomBoilerCelsius() {
+  return 10 + Math.floor(Math.random() * 56);
+}
+
+function createInitialBoilerState() {
+  return {
+    enabled: false,
+    mode: "off",
+    once: null,
+    relay: false,
+    setpoint: 60,
+    top: 22,
+    bottom: 18,
+    full: false,
+    error: null,
+  };
+}
+
+function syncMockBoilerElement(boilerState) {
+  const hot = boilerState.top >= 75 || boilerState.bottom >= 75;
+  const canHeat = boilerState.full === true && !hot;
+  if (boilerState.mode === "once") {
+    if (boilerState.bottom >= boilerState.once) {
+      boilerState.mode = "off";
+      boilerState.once = null;
+      boilerState.enabled = false;
+      boilerState.relay = false;
+      return;
+    }
+    boilerState.relay = canHeat;
+    return;
+  }
+  if (boilerState.mode !== "maintain") {
+    boilerState.relay = false;
+    return;
+  }
+  boilerState.relay = canHeat && boilerState.bottom <= boilerState.setpoint - 3;
+}
+
+function emitBoilerStatus(socket, boilerState, applianceState) {
+  if (applianceState?.relays?.[4]) {
+    applianceState.relays[4].state = boilerState.mode !== "off" ? "ON" : "OFF";
+  }
+  socket.emit("boilerStatusUpdate", {
+    ...boilerState,
+    timestamp: ts(),
+  });
+  if (applianceState) {
+    emitApplianceStatus(socket, applianceState);
+  }
+}
+
+function handleMockApplianceCommand(socket, applianceState, fridgeState, payload, boilerState) {
   if (!payload || typeof payload !== "object") {
     return;
   }
 
+  if (payload.type === "boiler" && payload.action === "setpoint" && boilerState) {
+    const value = Number(payload.value);
+    if (!Number.isInteger(value) || value < 5 || value > 70) {
+      return;
+    }
+    boilerState.setpoint = value;
+    syncMockBoilerElement(boilerState);
+    emitBoilerStatus(socket, boilerState, applianceState);
+    return;
+  }
+
+  if (payload.type === "boiler" && payload.action === "once" && boilerState) {
+    const value = Number(payload.value);
+    if (value !== 30 && value !== 60) {
+      return;
+    }
+    boilerState.mode = "once";
+    boilerState.once = value;
+    boilerState.enabled = true;
+    boilerState.error = null;
+    boilerState.full = true;
+    syncMockBoilerElement(boilerState);
+    emitBoilerStatus(socket, boilerState, applianceState);
+    return;
+  }
+
   if (payload.type !== "relay") {
+    return;
+  }
+
+  if (payload.index === 4 && boilerState) {
+    const turnOff =
+      payload.action === "off" ||
+      (payload.action === "toggle" && boilerState.mode !== "off");
+    if (turnOff) {
+      boilerState.enabled = false;
+      boilerState.mode = "off";
+      boilerState.once = null;
+      boilerState.relay = false;
+      boilerState.error = null;
+    } else if (payload.action === "on" || payload.action === "toggle") {
+      boilerState.full = true;
+      boilerState.error = null;
+      boilerState.enabled = true;
+      boilerState.mode = "maintain";
+      boilerState.once = null;
+      boilerState.top = 48;
+      boilerState.bottom = 36;
+      syncMockBoilerElement(boilerState);
+    }
+    emitBoilerStatus(socket, boilerState, applianceState);
     return;
   }
 
@@ -1182,7 +1649,7 @@ function handleMockApplianceCommand(socket, applianceState, fridgeState, payload
   emitApplianceStatus(socket, applianceState);
 }
 
-function sendAll(socket, securityState, fridgeState, autotermState) {
+function sendAll(socket, securityState, fridgeState, autotermState, boilerState, applianceState) {
   const stamp = ts();
   socket.emit("moduleStatusUpdate", {
     modules: buildModuleStatuses(),
@@ -1209,6 +1676,7 @@ function sendAll(socket, securityState, fridgeState, autotermState) {
     ...STATIC.applianceStatusUpdate,
     timestamp: stamp,
   });
+  emitBoilerStatus(socket, boilerState, applianceState);
   emitVictronStatus(socket, buildStaticVictronPayload());
   emitFridgeStatus(socket, fridgeState);
   emitSecurityStatus(socket, securityState);
@@ -1219,6 +1687,7 @@ function sendAll(socket, securityState, fridgeState, autotermState) {
       socket.emit("sensorUpdate", randomSensorPayload());
       emitVictronStatus(socket, randomVictronPayload());
       emitFridgeStatus(socket, fridgeState);
+      emitBoilerStatus(socket, boilerState, applianceState);
     }, ms);
   });
 }
@@ -1239,9 +1708,11 @@ io.on("connection", (socket) => {
   console.log(`[mock] client connected ${socket.id}`);
   const ledState = createInitialLedState();
   const applianceState = createInitialApplianceState();
+  const boilerState = createInitialBoilerState();
   const fridgeState = createInitialFridgeState();
   const securityState = createInitialSecurityState();
   const autotermState = applyAutotermScenario(createInitialAutotermState());
+  const climateState = createInitialClimateState();
   const zone1Ctrl = createZone1DelayController(socket, securityState);
   const motionSim = createRoundMinuteMotionSimulator(
     socket,
@@ -1253,8 +1724,10 @@ io.on("connection", (socket) => {
   // Let the browser attach Socket.io listeners before the first burst (React useEffect).
   const connectDelayMs = Number(process.env.MOCK_CONNECT_DELAY_MS || 450);
   let sensorTimer = null;
+  let boilerTimer = null;
   const connectTimer = setTimeout(() => {
-    sendAll(socket, securityState, fridgeState, autotermState);
+    sendAll(socket, securityState, fridgeState, autotermState, boilerState, applianceState);
+    emitClimateSettings(socket, climateState);
     motionSim.start();
     doorSim.start();
     const sensorIntervalMs = Number(process.env.MOCK_SENSOR_INTERVAL_MS || 4000);
@@ -1263,6 +1736,12 @@ io.on("connection", (socket) => {
       emitVictronStatus(socket, randomVictronPayload());
       emitFridgeStatus(socket, fridgeState);
     }, sensorIntervalMs);
+    boilerTimer = setInterval(() => {
+      boilerState.top = randomBoilerCelsius();
+      boilerState.bottom = randomBoilerCelsius();
+      syncMockBoilerElement(boilerState);
+      emitBoilerStatus(socket, boilerState, applianceState);
+    }, 3000);
   }, connectDelayMs);
 
   socket.on("ledCommand", (payload) => {
@@ -1273,7 +1752,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("applianceCommand", (payload) => {
-    handleMockApplianceCommand(socket, applianceState, fridgeState, payload);
+    handleMockApplianceCommand(socket, applianceState, fridgeState, payload, boilerState);
     if (process.env.DEBUG_MOCK_SOCKET) {
       console.log("[mock] applianceCommand", payload);
     }
@@ -1293,8 +1772,18 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("getClimateSettings", () => {
+    emitClimateSettings(socket, climateState);
+  });
+
+  socket.on("climateSettings", (payload) => {
+    if (applyClimateSettings(climateState, payload, autotermState.state)) {
+      emitClimateSettings(socket, climateState);
+    }
+  });
+
   socket.on("autotermCommand", (payload) => {
-    handleMockAutotermCommand(socket, autotermState, payload);
+    handleMockAutotermCommand(socket, autotermState, climateState, payload);
     if (process.env.DEBUG_MOCK_SOCKET) {
       console.log("[mock] autotermCommand", payload);
     }
@@ -1331,6 +1820,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", (reason) => {
     clearTimeout(connectTimer);
     if (sensorTimer) clearInterval(sensorTimer);
+    if (boilerTimer) clearInterval(boilerTimer);
     motionSim.stop();
     doorSim.stop();
     zone1Ctrl.stop();

@@ -32,6 +32,15 @@ function getWireClassName(flow) {
   return "battery-energy-diagram__wire";
 }
 
+const CHARGING_NODE_IDS = new Set([
+  "solarController1",
+  "solarController2",
+  "solarPanelGroup1",
+  "solarPanelGroup2",
+  "charger230v",
+  "dcDcBooster",
+]);
+
 function getWireLabelClassName() {
   return "battery-energy-diagram__wire-label";
 }
@@ -63,6 +72,7 @@ function getWireElementProps(wire, value, isOffline) {
  * @param {boolean} [props.smartShuntOffline]
  * @param {boolean} props.disabled
  * @param {Function} [props.onOpenHistory]
+ * @param {Function} [props.onOpenCharging]
  */
 export function BatteryEnergyDiagram({
   batteryLevel,
@@ -77,6 +87,7 @@ export function BatteryEnergyDiagram({
   smartShuntOffline = false,
   disabled = false,
   onOpenHistory,
+  onOpenCharging,
 }) {
   const containerRef = useRef(null);
   const batterySlotRef = useRef(null);
@@ -253,6 +264,11 @@ export function BatteryEnergyDiagram({
                     : phaseByNode[node.id] ?? null
                 }
                 disabled={disabled}
+                onClick={
+                  CHARGING_NODE_IDS.has(node.id) && onOpenCharging
+                    ? () => onOpenCharging(node.id)
+                    : undefined
+                }
               />
             </div>
           </div>

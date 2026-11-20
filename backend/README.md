@@ -1,6 +1,6 @@
 # SmartCamper Backend
 
-Node.js server: **Express** (HTTP/static), **Socket.io** (WebSocket), **Aedes** (MQTT broker). Bridges MQTT messages from ESP32 modules to connected browsers and forwards UI commands to MQTT.
+Node.js server: **Express** (HTTP/static), **Socket.io** (WebSocket), **Aedes** (MQTT broker). Bridges MQTT messages from ESP32 modules to connected browsers, forwards UI commands to MQTT, and runs the Eco / Comfort heater rules.
 
 ## Layout
 
@@ -11,6 +11,7 @@ Node.js server: **Express** (HTTP/static), **Socket.io** (WebSocket), **Aedes** 
 | `socket/handlers/`        | Topic-specific logic (sensors, LEDs, commands, `moduleCommandHandler`) |
 | `mqtt/`                   | Aedes broker setup                                                     |
 | `src/ModuleRegistry.js`   | Tracks module online/offline from heartbeats                           |
+| `src/automation/`         | Eco / Comfort rules (heater power and comfort dampers)                 |
 | `src/history/`            | SQLite history logger (readings; `events` table reserved)              |
 | `data/smartcamper.db`     | Runtime SQLite file (created on start; not committed)                  |
 
@@ -28,6 +29,7 @@ The frontend emits these events; payloads are validated in each handler.
 | `applianceCommand`      | Appliances (module-5)                                      |
 | `fridgeCommand`         | Fridge BLE mode / zone setpoints (module-6)                |
 | **`forceModuleUpdate`** | Request one ESP32 module to publish fresh data (see below) |
+| `climateSettings`        | Set heater mode, target temperature, or manual power       |
 
 ### `forceModuleUpdate`
 
@@ -59,6 +61,23 @@ Emitted to all clients or to one client as noted in handlers:
 | `boilerStatusUpdate`       | Boiler mode, temps, setpoint, full, element, error (module-5) |
 | `victronStatusUpdate`      | Victron energy snapshot (module-6)              |
 | `fridgeStatusUpdate`       | Fridge BLE status (module-6 Alpicool)           |
+| `climateSettings`          | `{ mode, targetTemp, manualPower, enabled }`    |
+
+## Climate automation
+
+Eco and Comfort run only in `src/automation/`. ESP32 modules do not know the mode. They still receive `start`, `set_power`, `stop`, and damper `set_angle`.
+
+Settings (`mode`, `targetTemp`, `manualPower`, `enabled`) are stored in `data/climate-settings.json` and restored after a restart. Choosing Eco or Comfort while the heater is already running turns `enabled` on and takes over. Choosing them while it is off does not start it; the power button does. `enabled` stays on through an Eco stop. The power button and a long-press stop set `enabled` off and keep the saved mode and target for the next start. While Eco or Comfort is armed and the heater reports `off`, the main-menu card keeps the blue ring with an empty flame, and the modal status is Standby. A long-press stop clears that ring. The rule uses cabin temperature from module-1, not the heater exchanger temperature.
+
+The indoor temperature is `smartcamper/sensors/indoor-temperature` from module-1. With no reading, or if module-1 or module-4 is offline, or the heater is locked or in error, the rules send nothing. Power is reconsidered once a minute, and again when the mode, target, or start button changes.
+
+Shared power scale, target 20°C: level 10 at 16.4°C and below, then one level down every 0.4°C, level 1 from 19.7°C upward. A level is raised only after the room cools 0.1°C past that line.
+
+**Eco.** Dampers are not moved, except when leaving Comfort while the heater is running or starting: Front, Rear, and Shoes go to 90°, bath to 45°, cockpit to 0°. Above the target the heater stays on power 1. At target + 2°C it stops. It starts again only after the temperature is below target − 1°C and module-4 reports `off`.
+
+**Comfort.** The heater is not stopped for high temperature. While it is `off`, dampers are left alone. While it is `starting` or `running`, power follows the scale and the dampers follow the cabin temperature. Below target + 0.4°C the heating pose is Front / Rear / Shoes 90°, bath 45°, cockpit 0°. Each further 0.4°C opens the cockpit, then closes the living dampers, and at target + 1.6°C all living air is shut and the cockpit stays at 90°. On the way down, a step returns 0.2°C below the line that entered it. The cockpit is closed only after Front, Rear, and Shoes have reported 90°.
+
+Manual mode does not run these rules. Comfort rejects damper commands from the UI. Physical damper buttons still work on the module.
 
 ## MQTT ↔ WebSocket
 
@@ -71,9 +90,10 @@ Phase 1 history logger for charts. Prefer the HTTP API below; `sqlite3` / DB Bro
 | What | Rule |
 | ---- | ---- |
 | Victron `soc`, `voltage`, `current`, `solar_w` | On meaningful change (1 pp / 0.1 V / 0.5 A / 10 W) or at least every 60 s |
-| Orion `orion_output_a` | Same as current (≥ 0.5 A change or 60 s) |
-| `indoor_temp`, `indoor_humidity`, `outdoor_temp` | Every 5 minutes (last known values) |
+| Orion `orion_output_a`, solar battery `solar_a`, shore `shore_a`, combined `charge_a` | Same as current (≥ 0.5 A change or 60 s). `charge_a` is solar + DC-DC + shore |
+| `indoor_temp`, `indoor_humidity`, `outdoor_temp`, `battery_temp`, `boiler_bottom`, `fresh_level`, `gray_level`, `toilet_level` | Every 5 minutes (last known values). Battery is the SmartShunt temperature. Boiler is the lower tank sensor. Tank levels are 0–100% |
 | Retention | 30 days; purge on server start and every 24 h |
+| `events` | A row when a logged state actually changes. A scene start is not a row. `GET /api/history/events` returns the newest 100. `what`, `from`, `fromTs`, and `toTs` filter the page. `beforeTs` and `beforeId` load the next older page inside that filter. `From` is the dashboard, a button, an automatic rule, or a scene name |
 
 DB path defaults to `backend/data/smartcamper.db`. Override with `HISTORY_DB_PATH`. The `events` table is created but unused for now.
 
@@ -83,7 +103,7 @@ DB path defaults to `backend/data/smartcamper.db`. Override with `HISTORY_DB_PAT
 GET /api/history/readings?metric=soc&hours=24
 ```
 
-Returns `{ metric, unit, hours, points: [{ ts, value }] }` (points may be downsampled). Supported metrics include `soc`, `voltage`, `current`, `solar_w`, `orion_output_a`, climate metrics.
+Returns `{ metric, unit, hours, points: [{ ts, value }] }` (points may be downsampled). `hours` is the window length, from 0.5 to 720. Supported metrics include `soc`, `voltage`, `current`, `solar_w`, `solar_a`, `orion_output_a`, `shore_a`, `charge_a`, `indoor_temp`, `outdoor_temp`, `battery_temp`, `boiler_bottom`, and `indoor_humidity`.
 
 Example inspect:
 

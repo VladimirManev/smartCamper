@@ -1,7 +1,7 @@
 /**
  * Extract key Victron metrics and decide which readings to write.
  * Thresholds: SOC ≥ 1 pp, V ≥ 0.1 V, A ≥ 0.5 A, solar ≥ 10 W,
- * Orion output A ≥ 0.5 A, or ≥ 60 s since last sample for that metric.
+ * charging currents ≥ 0.5 A, or ≥ 60 s since last sample for that metric.
  */
 
 const MAX_INTERVAL_MS = 60_000;
@@ -11,7 +11,10 @@ const THRESHOLDS = {
   voltage: 0.1,
   current: 0.5,
   solar_w: 10,
+  solar_a: 0.5,
   orion_output_a: 0.5,
+  shore_a: 0.5,
+  charge_a: 0.5,
 };
 
 const UNITS = {
@@ -19,13 +22,20 @@ const UNITS = {
   voltage: "V",
   current: "A",
   solar_w: "W",
+  solar_a: "A",
   orion_output_a: "A",
+  shore_a: "A",
+  charge_a: "A",
 };
 
 /**
  * @param {Object|null|undefined} data - Victron status JSON (module-6)
- * @returns {{ soc: number|null, voltage: number|null, current: number|null, solar_w: number|null, orion_output_a: number|null }}
+ * @returns {{ soc: number|null, voltage: number|null, current: number|null, solar_w: number|null, solar_a: number|null, orion_output_a: number|null, shore_a: number|null, charge_a: number|null }}
  */
+function num(value) {
+  return typeof value === "number" && !Number.isNaN(value) ? value : null;
+}
+
 function extractVictronMetrics(data) {
   if (!data || typeof data !== "object") {
     return {
@@ -33,7 +43,10 @@ function extractVictronMetrics(data) {
       voltage: null,
       current: null,
       solar_w: null,
+      solar_a: null,
       orion_output_a: null,
+      shore_a: null,
+      charge_a: null,
     };
   }
 
@@ -41,23 +54,39 @@ function extractVictronMetrics(data) {
   const mppt1 = data.mppt1;
   const mppt2 = data.mppt2;
   const orion = data.orion;
+  const acCharger = data.acCharger;
 
   let solar_w = null;
-  const p1 = mppt1 && typeof mppt1.pvPower === "number" ? mppt1.pvPower : null;
-  const p2 = mppt2 && typeof mppt2.pvPower === "number" ? mppt2.pvPower : null;
+  const p1 = num(mppt1?.pvPower);
+  const p2 = num(mppt2?.pvPower);
   if (p1 != null || p2 != null) {
     solar_w = (p1 || 0) + (p2 || 0);
   }
 
+  let solar_a = null;
+  const a1 = num(mppt1?.batteryCurrent);
+  const a2 = num(mppt2?.batteryCurrent);
+  if (a1 != null || a2 != null) {
+    solar_a = (a1 || 0) + (a2 || 0);
+  }
+
+  const orion_output_a = num(orion?.outputCurrent);
+  const shore_a = num(acCharger?.current);
+
+  let charge_a = null;
+  if (solar_a != null || orion_output_a != null || shore_a != null) {
+    charge_a = (solar_a || 0) + (orion_output_a || 0) + (shore_a || 0);
+  }
+
   return {
-    soc: shunt && typeof shunt.soc === "number" ? shunt.soc : null,
-    voltage: shunt && typeof shunt.voltage === "number" ? shunt.voltage : null,
-    current: shunt && typeof shunt.current === "number" ? shunt.current : null,
+    soc: num(shunt?.soc),
+    voltage: num(shunt?.voltage),
+    current: num(shunt?.current),
     solar_w,
-    orion_output_a:
-      orion && typeof orion.outputCurrent === "number"
-        ? orion.outputCurrent
-        : null,
+    solar_a,
+    orion_output_a,
+    shore_a,
+    charge_a,
   };
 }
 

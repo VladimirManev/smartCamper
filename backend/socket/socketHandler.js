@@ -6,6 +6,7 @@
 
 const ModuleRegistry = require("../src/ModuleRegistry");
 const HistoryLogger = require("../src/history/HistoryLogger");
+const { bindEventLog, getEventLog } = require("../src/history/EventLog");
 const heartbeatHandler = require("./handlers/heartbeatHandler");
 const sensorDataHandler = require("./handlers/sensorDataHandler");
 const ledCommandHandler = require("./handlers/ledCommandHandler");
@@ -13,7 +14,6 @@ const floorHeatingCommandHandler = require("./handlers/floorHeatingCommandHandle
 const levelingCommandHandler = require("./handlers/levelingCommandHandler");
 const damperCommandHandler = require("./handlers/damperCommandHandler");
 const tableCommandHandler = require("./handlers/tableCommandHandler");
-const autotermCommandHandler = require("./handlers/autotermCommandHandler");
 const applianceCommandHandler = require("./handlers/applianceCommandHandler");
 const fridgeCommandHandler = require("./handlers/fridgeCommandHandler");
 const securityCommandHandler = require("./handlers/securityCommandHandler");
@@ -21,6 +21,7 @@ const {
   sendForceUpdateToAllOnline,
   sendForceUpdate,
 } = require("./handlers/moduleCommandHandler");
+const ClimateAutomation = require("../src/automation/ClimateAutomation");
 
 const FORCE_MODULE_ID_PATTERN = /^module-[1-9]\d*$/;
 
@@ -29,7 +30,11 @@ const setupSocketIO = (io, aedes) => {
   const moduleRegistry = new ModuleRegistry();
 
   const historyLogger = new HistoryLogger();
+  bindEventLog();
   historyLogger.start();
+
+  const climate = new ClimateAutomation(aedes, io, moduleRegistry);
+  climate.start();
 
   // Callback when module status changes
   const onModuleStatusChange = (allStatuses) => {
@@ -55,6 +60,7 @@ const setupSocketIO = (io, aedes) => {
 
     // History runs alongside the live bridge (does not alter WebSocket path)
     historyLogger.handleMqtt(topic, message);
+    climate.handleMqtt(topic, message);
 
     // Try heartbeat handler first (most specific)
     if (heartbeatHandler(moduleRegistry, io, topic, message)) {
@@ -82,6 +88,7 @@ const setupSocketIO = (io, aedes) => {
       modules: allStatuses,
       timestamp: new Date().toISOString(),
     });
+    socket.emit("climateSettings", climate.getSettings());
 
     // Request fresh data from all online modules when frontend connects
     // Add small delay to ensure module registry is up to date
@@ -108,6 +115,9 @@ const setupSocketIO = (io, aedes) => {
 
     // Handle damper commands from frontend
     socket.on("damperCommand", (data) => {
+      if (!climate.allowsManualDampers()) {
+        return;
+      }
       damperCommandHandler(socket, aedes, data);
     });
 
@@ -118,7 +128,15 @@ const setupSocketIO = (io, aedes) => {
 
     // Handle Autoterm heater commands (module-4)
     socket.on("autotermCommand", (data) => {
-      autotermCommandHandler(socket, aedes, data);
+      climate.handleUserCommand(data);
+    });
+
+    socket.on("climateSettings", (data) => {
+      climate.updateSettings(data);
+    });
+
+    socket.on("getClimateSettings", () => {
+      socket.emit("climateSettings", climate.getSettings());
     });
 
     // Handle appliance commands from frontend
@@ -137,6 +155,15 @@ const setupSocketIO = (io, aedes) => {
     });
 
     // Force one module to publish fresh sensor/state data (MQTT force_update)
+    socket.on("sceneApply", (data) => {
+      const label = data && typeof data.label === "string" ? data.label.trim() : "";
+      const holdMs = Number(data?.holdMs);
+      getEventLog()?.beginScene(
+        label,
+        Number.isFinite(holdMs) && holdMs > 0 ? holdMs : undefined
+      );
+    });
+
     socket.on("forceModuleUpdate", (data) => {
       const raw =
         data && typeof data.moduleId === "string" ? data.moduleId.trim() : "";
@@ -159,12 +186,14 @@ const setupSocketIO = (io, aedes) => {
     console.log("🛑 Shutting down Module Registry...");
     moduleRegistry.stop();
     historyLogger.stop();
+    climate.stop();
   });
 
   process.on("SIGTERM", () => {
     console.log("🛑 Shutting down Module Registry...");
     moduleRegistry.stop();
     historyLogger.stop();
+    climate.stop();
   });
 
   return {

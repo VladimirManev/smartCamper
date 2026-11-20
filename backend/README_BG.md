@@ -1,6 +1,6 @@
 # SmartCamper Backend (кратко на български)
 
-Сървър на **Node.js**: **Express** (HTTP и статични файлове), **Socket.io** (WebSocket към браузъра), **Aedes** (MQTT брокер). Пренася съобщения от ESP32 модулите към отворения frontend и изпраща команди от UI към MQTT.
+Сървър на **Node.js**: **Express** (HTTP и статични файлове), **Socket.io** (WebSocket към браузъра), **Aedes** (MQTT брокер). Пренася съобщения от ESP32 модулите към отворения frontend, изпраща команди от UI към MQTT и изпълнява правилата Еко и Комфорт за печката.
 
 ## Структура
 
@@ -8,6 +8,7 @@
 - `socket/socketHandler.js` — връзки, мост MQTT → WebSocket, маршрутизиране на команди от клиента
 - `socket/handlers/` — обработка по теми и **`moduleCommandHandler.js`** (в т.ч. `force_update`)
 - `src/ModuleRegistry.js` — онлайн/офлайн състояние на модулите (heartbeat)
+- `src/automation/` — правила Еко / Комфорт (степен на печката и клапи в Комфорт)
 - `src/history/` — SQLite история (readings; таблица `events` е празна засега)
 - `data/smartcamper.db` — runtime файл (създава се при старт; не се комитва)
 
@@ -23,6 +24,7 @@
 | `applianceCommand` | Уреди (module-5) |
 | `fridgeCommand` | Fridge BLE режим / зони (module-6) |
 | **`forceModuleUpdate`** | Форсирай **един** модул да публикува пресни данни |
+| `climateSettings` | Режим, целева температура или ръчна степен |
 
 ### `forceModuleUpdate`
 
@@ -39,11 +41,27 @@
 
 ## WebSocket: от сървъра към клиента
 
-Основни събития: `moduleStatusUpdate`, `sensorUpdate`, `ledStatusUpdate`, `floorHeatingStatusUpdate`, `levelingData`, `damperStatusUpdate`, `tableStatusUpdate`, `applianceStatusUpdate`, `boilerStatusUpdate`, `victronStatusUpdate`, `fridgeStatusUpdate` (подробности в английския `README.md`).
+Основни събития: `moduleStatusUpdate`, `sensorUpdate`, `ledStatusUpdate`, `floorHeatingStatusUpdate`, `levelingData`, `damperStatusUpdate`, `tableStatusUpdate`, `applianceStatusUpdate`, `boilerStatusUpdate`, `victronStatusUpdate`, `fridgeStatusUpdate`, `climateSettings` (подробности в английския `README.md`).
+
+## Климатична автоматизация
+
+Еко и Комфорт живеят само в `src/automation/`. ESP32 модулите не знаят режима. Получават същите `start`, `set_power`, `stop` и `set_angle` за клапите.
+
+Настройките (`mode`, `targetTemp`, `manualPower`, `enabled`) се пазят в `data/climate-settings.json` и се възстановяват след рестарт. Изборът на Еко или Комфорт, докато печката вече гори, включва `enabled` и поема управлението. Докато е спряна, смяната на режима не я пали — това прави бутонът за захранване. Автоматичното гасене на Еко не изключва `enabled`. Бутонът за захранване и дългото натискане го изключват и запазват режима и целта за следващото палене. Докато Еко или Комфорт са въоръжени, а печката е `off`, картата в менюто държи синия пръстен с празен пламък, а статусът в модала е Standby. Дългото натискане маха пръстена. Правилото ползва температурата на кабината от module-1, не температурата на топлообменника.
+
+Температурата е `smartcamper/sensors/indoor-temperature` от module-1. Без показание, при офлайн module-1 или module-4, или при заключена печка / грешка, правилата не пращат нищо. Степента се пресмята веднъж на минута и веднага при смяна на режим, цел или старт.
+
+Обща скала при цел 20°C: 10-а степен на 16,4°C и надолу, после по една степен на всеки 0,4°C, 1-ва от 19,7°C нагоре. Повишаване на степен има едва след още 0,1°C застудяване.
+
+**Еко.** Клапите не се местят, освен при изход от Комфорт докато печката е `running` или `starting`: Front, Rear и Shoes на 90°, банята на 45°, кокпитът на 0°. Над целта печката остава на 1-ва степен. На цел + 2°C спира. Пали отново едва под цел − 1°C и след като module-4 отчете `off`.
+
+**Комфорт.** Печката не се гаси от висока температура. Докато е `off`, клапите не се пипат. Докато е `starting` или `running`, степента следва скалата, а клапите — температурата. Под цел + 0,4°C позата е Front / Rear / Shoes 90°, баня 45°, кокпит 0°. На всеки следващи 0,4°C кокпитът се отваря, после жилищните клапи се затварят, и на цел + 1,6°C жилището е затворено, а кокпитът остава на 90°. При спад стъпката се връща на 0,2°C под границата. Кокпитът се затваря чак когато Front, Rear и Shoes отчетат 90°.
+
+Ръчният режим не пуска тези правила. В Комфорт командите за клапи от UI се отказват. Физическите бутони на модула продължават да работят.
 
 ## История (SQLite)
 
-Тестов обхват: запис на readings (Victron SOC/V/A/solar, Orion output A, indoor temp/humidity, outdoor temp). Четене: `GET /api/history/readings?metric=soc&hours=24`. Задържане 30 дни. Подробности в английския `README.md`. Env: `HISTORY_DB_PATH` (опционално).
+Тестов обхват: запис на readings (Victron SOC/V/A/solar W, соларен ток, Orion, ландщром, общ зареждащ ток, indoor temp/humidity, outdoor temp, температура на батерията, долна температура на бойлера, нива на трите резервоара). Четене: `GET /api/history/readings?metric=soc&hours=24`. `hours` е от 0.5 до 720. Събитията се четат от `GET /api/history/events` по 100, от най-новите. `what`, `from`, `fromTs` и `toTs` филтрират. `beforeTs` и `beforeId` зареждат следващите по-стари в същия филтър. Пишат се при реална смяна на състояние. Стартът на сцена не се пише. Задържане 30 дни. Подробности в английския `README.md`. Env: `HISTORY_DB_PATH` (опционално).
 
 ## Стартиране
 

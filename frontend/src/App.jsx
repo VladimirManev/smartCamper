@@ -27,6 +27,9 @@ import { GrayWaterTank } from "./components/GrayWaterTank";
 import { FreshWaterTank } from "./components/FreshWaterTank";
 import { ToiletUrineTank } from "./components/ToiletUrineTank";
 import { BatteryCard } from "./components/BatteryCard";
+import { LogsCard } from "./components/LogsCard";
+import { LogsModalContent } from "./components/LogsModalContent";
+import { EventsModalContent } from "./components/EventsModalContent";
 import { LEDCard } from "./components/LEDCard";
 import { FloorHeatingCard } from "./components/FloorHeatingCard";
 import { TableCard } from "./components/TableCard";
@@ -79,6 +82,7 @@ import { EmbeddedModalPanel } from "./components/EmbeddedModalPanel";
 import { GrayWaterModalContent } from "./components/GrayWaterModalContent";
 import { FreshWaterModalContent } from "./components/FreshWaterModalContent";
 import { ToiletUrineModalContent } from "./components/ToiletUrineModalContent";
+import { getTotalSolarPower } from "./utils/batteryWireAmps";
 import { BatteryModalContent } from "./components/BatteryModalContent";
 import { BatterySocHistoryModalContent } from "./components/BatterySocHistoryModalContent";
 import {
@@ -110,6 +114,9 @@ import { useDisplayWakeOnAlarm } from "./hooks/useDisplayWakeOnAlarm";
 import { useDisplaySleepWhenAlarmArmed } from "./hooks/useDisplaySleepWhenAlarmArmed";
 import { useSecurityController } from "./hooks/useSecurityController";
 import { DisplayWakeOverlay } from "./components/DisplayWakeOverlay";
+import { HelpDocScreen } from "./components/HelpDocs";
+import { FusePanelScreen } from "./components/FusePanelScreen";
+import { HELP_DOCS } from "./content/helpDocs";
 import "./App.css";
 
 const DEFAULT_TABLET_PANEL_MODAL = {
@@ -208,6 +215,9 @@ function App() {
 
   // Check if module-6 is online (Victron BLE energy monitor)
   const isModule6Online = isModuleOnline("module-6");
+  const solarWatts = isModule6Online
+    ? getTotalSolarPower(batteryWireAmps || {})
+    : null;
 
   // Shore 230 V: live AC charger BLE (module-6). Wait for first snapshot before treating as absent.
   const isAcChargerLive =
@@ -262,8 +272,12 @@ function App() {
   const { dampers, sendDamperCommand } = useDamperController(socket);
 
   // Autoterm Air 2D (module-4 by-power)
-  const { status: autotermStatus, sendAutotermCommand } =
-    useAutotermController(socket);
+  const {
+    status: autotermStatus,
+    climate,
+    sendAutotermCommand,
+    updateClimateSettings,
+  } = useAutotermController(socket);
 
   // Damper presets — used inside Heater modal (former Airflow)
   // Index: 0=Front, 1=Rear, 2=Bath, 3=Shoes, 4=Cockpit
@@ -357,6 +371,9 @@ function App() {
 
   // Appearance: day / night / automatic (Settings)
   const [uiAppearanceMode, setUiAppearanceMode] = useState("night");
+  const [helpDocId, setHelpDocId] = useState(null);
+  const helpDoc = HELP_DOCS.find((item) => item.id === helpDocId) || null;
+  const closeHelpDoc = useCallback(() => setHelpDocId(null), []);
 
   // Tablet display backlight auto-off (Settings, tablet landscape only)
   const [displayAutoOffOption, setDisplayAutoOffOption] = useState(
@@ -419,6 +436,33 @@ function App() {
     setModalStack((prevStack) => prevStack.slice(0, -1));
   };
 
+  const openChargingHistory = (nodeId) => {
+    const only =
+      nodeId === "dcDcBooster"
+        ? "orion_output_a"
+        : nodeId === "charger230v"
+          ? "shore_a"
+          : nodeId === "solarController1" ||
+              nodeId === "solarController2" ||
+              nodeId === "solarPanelGroup1" ||
+              nodeId === "solarPanelGroup2"
+            ? "solar_a"
+            : null;
+    const series = [
+      { metric: "solar_a", label: "Solar", line: "solar" },
+      { metric: "orion_output_a", label: "DC-DC", line: "dc" },
+      { metric: "shore_a", label: "Landstrom", line: "shore" },
+      { metric: "charge_a", label: "Total", line: "total" },
+    ];
+    openModal("soc-history", "Charging", {
+      unit: "A",
+      series,
+      hiddenMetrics: only
+        ? series.map((item) => item.metric).filter((metric) => metric !== only)
+        : [],
+    });
+  };
+
   /** Main-menu cards: on tablet landscape replace the right panel; on phone push fullscreen modal. */
   const activateFromMainMenu = useCallback(
     (cardType, cardName, cardData = null) => {
@@ -477,13 +521,21 @@ function App() {
     );
   }, [isTabletLandscape]);
 
-  // Get current (top) modal
+  // Get current (top) modal. SOC history is a near-fullscreen overlay,
+  // including on tablet, so the side panel keeps the modal underneath.
   const currentModal =
     modalStack.length > 0 ? modalStack[modalStack.length - 1] : null;
+  const historyOverlay =
+    currentModal?.cardType === "soc-history" || currentModal?.cardType === "events"
+      ? currentModal
+      : null;
+  const panelModal = historyOverlay
+    ? (modalStack[modalStack.length - 2] ?? null)
+    : currentModal;
   const rawPanelTitle =
-    currentModal?.cardType === "status"
+    panelModal?.cardType === "status"
       ? statusSlideTitle
-      : currentModal?.cardName;
+      : panelModal?.cardName;
   const tabletPanelTitle =
     rawPanelTitle === "Battery" &&
     batteryVoltage != null &&
@@ -743,6 +795,17 @@ function App() {
         <AutotermModalContent
           status={autotermStatus}
           disabled={!isModule4Online}
+          appMode={climate.mode}
+          enabled={climate.enabled}
+          targetTemp={climate.targetTemp}
+          manualPower={climate.manualPower}
+          onAppModeChange={(mode) => updateClimateSettings({ mode })}
+          onTargetTempChange={(targetTemp) =>
+            updateClimateSettings({ targetTemp })
+          }
+          onManualPowerChange={(manualPower) =>
+            updateClimateSettings({ manualPower })
+          }
           onStart={(power) =>
             sendAutotermCommand({ action: "start", power })
           }
@@ -934,13 +997,87 @@ function App() {
           phaseByNode={batteryPhaseByNode}
           smartShuntOffline={smartShuntOffline}
           disabled={!isModule6Online}
-          onOpenHistory={() => openModal("soc-history", "SOC · 24h")}
+          onOpenHistory={() => openModal("soc-history", "SOC")}
+          onOpenCharging={openChargingHistory}
         />
       );
     }
 
+    if (cardType === "logs") {
+      return (
+        <LogsModalContent
+          soc={batteryLevel}
+          disabled={!isModule6Online}
+          onOpenSoc={() => openModal("soc-history", "SOC")}
+          onOpenCharging={openChargingHistory}
+          onOpenCurrent={() =>
+            openModal("soc-history", "Current", {
+              metric: "current",
+              unit: "A",
+              signed: true,
+            })
+          }
+          onOpenTemp={() =>
+            openModal("soc-history", "Temperature", {
+              unit: "°C",
+              series: [
+                { metric: "indoor_temp", label: "Indoor", line: "indoor" },
+                { metric: "outdoor_temp", label: "Outdoor", line: "outdoor" },
+                { metric: "battery_temp", label: "Battery", line: "battery" },
+                { metric: "boiler_bottom", label: "Boiler", line: "boiler" },
+              ],
+            })
+          }
+          onOpenHumidity={() =>
+            openModal("soc-history", "Humidity", {
+              metric: "indoor_humidity",
+              unit: "%",
+            })
+          }
+          onOpenTanks={() =>
+            openModal("soc-history", "Tanks", {
+              unit: "%",
+              series: [
+                { metric: "fresh_level", label: "Fresh", line: "fresh" },
+                { metric: "gray_level", label: "Gray", line: "gray" },
+                { metric: "toilet_level", label: "Toilet", line: "toilet" },
+              ],
+            })
+          }
+          onOpenEvents={() => openModal("events", "Events")}
+        />
+      );
+    }
+
+    if (cardType === "events") {
+      return <EventsModalContent />;
+    }
+
     if (cardType === "soc-history") {
-      return <BatterySocHistoryModalContent liveSoc={batteryLevel} />;
+      const historyMetric = modal.cardData?.metric || "soc";
+      const historyUnit = modal.cardData?.unit || "%";
+      const liveCurrent =
+        isModule6Online && !smartShuntOffline
+          ? batterySystemFlow?.netAmps ?? null
+          : null;
+      const liveValue =
+        historyMetric === "solar_w"
+          ? solarWatts
+          : historyMetric === "current"
+            ? liveCurrent
+            : historyMetric === "indoor_humidity"
+              ? indoorHumidity
+              : batteryLevel;
+      return (
+        <BatterySocHistoryModalContent
+          metric={historyMetric}
+          unit={historyUnit}
+          signed={modal.cardData?.signed === true}
+          series={modal.cardData?.series || null}
+          initialHidden={modal.cardData?.hiddenMetrics || null}
+          liveValue={liveValue}
+        />
+      );
     }
 
     if (cardType === "alarm") {
@@ -1003,6 +1140,22 @@ function App() {
             </>
           ) : null}
           <div className="settings-divider"></div>
+          <div className="settings-row">
+            <label className="settings-label">Help</label>
+            <CustomDropdown
+              value=""
+              onChange={setHelpDocId}
+              options={[
+                { value: "schematics", label: "Schematics" },
+                ...HELP_DOCS.map((item) => ({
+                  value: item.id,
+                  label: item.title,
+                })),
+              ]}
+              placeholder="Select"
+              className="settings-dropdown settings-dropdown--help"
+            />
+          </div>
         </>
       );
     }
@@ -1021,7 +1174,7 @@ function App() {
           phaseByNode={batteryPhaseByNode}
           smartShuntOffline={smartShuntOffline}
           batteryDisabled={!isModule6Online}
-          onOpenBatteryHistory={() => openModal("soc-history", "SOC · 24h")}
+          onOpenBatteryHistory={() => openModal("soc-history", "SOC")}
           grayWaterLevel={grayWaterLevel}
           grayWaterTemperature={grayWaterTemperature}
           grayWaterDisabled={!isModule1Online}
@@ -1324,6 +1477,7 @@ function App() {
       type: "relay",
       index: APPLIANCE_INDEX.boiler,
       action: "off",
+      origin: "auto",
     });
   }, [
     appliances,
@@ -1367,23 +1521,32 @@ function App() {
     isAcChargerLive,
   };
 
+  const beginScene = (label, holdMs) => {
+    socket?.emit("sceneApply", { label, holdMs });
+  };
+
   const handleApplyDrive = useCallback((options) => {
+    beginScene("Drive");
     applyDriveScene(driveSceneContextRef.current, options);
-  }, []);
+  }, [socket]);
 
   const handleApplyNormal = useCallback((options) => {
+    beginScene("Normal");
     applyNormalScene(driveSceneContextRef.current, options);
-  }, []);
+  }, [socket]);
 
   const handleApplyFilm = useCallback((options) => {
+    beginScene("Cinema");
     applyFilmScene(driveSceneContextRef.current, options);
-  }, []);
+  }, [socket]);
 
   const sleepSceneCleanupRef = useRef(null);
   const turnDisplayOffRef = useRef(turnDisplayOff);
   turnDisplayOffRef.current = turnDisplayOff;
 
   const handleApplySleep = useCallback((options) => {
+    const delaySec = Number(options?.offDelaySeconds) || 120;
+    beginScene("Sleep", delaySec * 1000 + 5000);
     if (sleepSceneCleanupRef.current) {
       sleepSceneCleanupRef.current();
       sleepSceneCleanupRef.current = null;
@@ -1397,15 +1560,17 @@ function App() {
       },
       options,
     );
-  }, []);
+  }, [socket]);
 
   const handleApplyCooking = useCallback((options) => {
+    beginScene("Cooking");
     applyCookingScene(driveSceneContextRef.current, options);
-  }, []);
+  }, [socket]);
 
   const handleApplyAllOff = useCallback((options) => {
+    beginScene("All Off");
     applyAllOffScene(driveSceneContextRef.current, options);
-  }, []);
+  }, [socket]);
 
   useEffect(
     () => () => {
@@ -1815,6 +1980,10 @@ function App() {
             <AutotermCard
               name="Heater"
               status={autotermStatus}
+              standby={
+                climate.enabled &&
+                (climate.mode === "eco" || climate.mode === "comfort")
+              }
               onClick={() => {
                 if (!isModule4Online) {
                   return;
@@ -1828,10 +1997,15 @@ function App() {
                 const state = autotermStatus?.state || "unknown";
                 const isOn =
                   state === "running" ||
+                  state === "running?" ||
                   state === "starting" ||
                   state === "vent" ||
                   state === "shutdown";
-                if (isOn) {
+                const isStandby =
+                  state === "off" &&
+                  climate.enabled &&
+                  (climate.mode === "eco" || climate.mode === "comfort");
+                if (isOn || isStandby) {
                   sendAutotermCommand({ action: "stop" });
                 }
               }}
@@ -1989,6 +2163,15 @@ function App() {
             />
             <p className="card-label">Battery</p>
           </div>
+
+          <div className="card-wrapper card-wrapper--alarm-row">
+            <LogsCard
+              name="Logs"
+              onClick={() => activateFromMainMenu("logs", "Logs")}
+              onLongPress={() => activateFromMainMenu("logs", "Logs")}
+            />
+            <p className="card-label">Logs</p>
+          </div>
         </div>
 
         <div className="main-menu-grid main-menu-grid--appliances">
@@ -2089,7 +2272,7 @@ function App() {
           </div>
           <div className="tablet-split__right panel-surface">
             <div className="tablet-split__right-header">
-              {currentModal && tabletPanelTitle ? (
+              {panelModal && tabletPanelTitle ? (
                 <h2 className="tablet-panel-context-title">
                   {tabletPanelTitle}
                 </h2>
@@ -2097,13 +2280,13 @@ function App() {
               {isModuleStatusIconsEnabled() && <StatusIcons socket={socket} />}
             </div>
             <div className="tablet-split__panel-wrap">
-              {currentModal && (
+              {panelModal && (
                 <EmbeddedModalPanel
                   title={tabletPanelTitle}
-                  isNested={modalStack.length > 1}
+                  isNested={modalStack.indexOf(panelModal) > 0}
                   onBack={closeModal}
                 >
-                  {renderModalContent(currentModal)}
+                  {renderModalContent(panelModal)}
                 </EmbeddedModalPanel>
               )}
             </div>
@@ -2122,6 +2305,12 @@ function App() {
         onConfirm={handleConfirmQuickAllOff}
       />
 
+      {helpDocId === "schematics" ? (
+        <FusePanelScreen onClose={closeHelpDoc} />
+      ) : helpDoc ? (
+        <HelpDocScreen doc={helpDoc} onClose={closeHelpDoc} />
+      ) : null}
+
       <DisplayWakeOverlay isVisible={isDisplayAsleep} onWake={turnDisplayOn} />
 
       {!isTabletLandscape &&
@@ -2135,11 +2324,26 @@ function App() {
               title={formatModalTitle(modal)}
               isNested={!isTopModal}
               zIndex={1000 + index}
+              large={
+                modal.cardType === "soc-history" || modal.cardType === "events"
+              }
             >
               {renderModalContent(modal)}
             </CardModal>
           );
         })}
+
+      {isTabletLandscape && historyOverlay && (
+        <CardModal
+          isOpen={true}
+          onClose={closeModal}
+          title={formatModalTitle(historyOverlay)}
+          zIndex={1200}
+          large
+        >
+          {renderModalContent(historyOverlay)}
+        </CardModal>
+      )}
     </div>
   );
 }

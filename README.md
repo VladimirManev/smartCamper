@@ -18,6 +18,7 @@ Intelligent system for managing the electrical system of a camper with three mai
 - **Socket.io Client** for real-time updates
 - Responsive UI (phone + tablet landscape)
 - Energy diagram, appliances, lighting, climate, security, fridge BLE controls
+- Logs on the main menu opens SOC, Charging, Current, Temperature, Humidity, Tanks, and Events. Charging is one chart with four amp lines — Solar, DC-DC, Landstrom, and their total — and a legend. The legend sits under the chart. Tap an entry to show or hide that line; the last visible line stays on. Temperature is indoor, outdoor, battery, and the boiler’s lower sensor. The axis follows the lowest and highest visible reading, with a little margin. Humidity is indoor, 0–100%. Tanks is fresh, gray, and toilet on one 0–100% chart. A line stops where samples are missing. Events records confirmed on/off changes (lights, floor circles, heater including mode and faults, scenes and the loads they switch, fridge, boiler including its thermostat, alarm, doors, and perimeter while armed). From is Dashboard, Button, Auto, or the scene name. Details holds the extra fact, such as the siren cause. The table shows the newest 100, and Older loads the next 100. Filter opens on today, 00:00 through 23:59, and narrows by period, what changed, and the source. Scenes are one source. A scene start is not its own row. Ranges: 30m, 1h, 6h, 12h, 24h, 7d. Battery current and Charging scale to the readings and always keep 0 A on the axis. Percent charts stay on 0–100. The battery in the energy diagram opens SOC. MPPT, solar, AC charger, and DC-DC open the same Charging chart with only that line on. Both MPPTs and both solar groups use the Solar line. The other lines stay in the legend and can be turned on.
 
 ### 3. **ESP32 Modules**
 
@@ -90,6 +91,7 @@ Typical topics use `smartcamper/sensors/<moduleId>/…` and `smartcamper/command
 | Doc | Contents |
 | --- | -------- |
 | `backend/README.md` | WebSocket events, MQTT bridge, history API |
+| Settings → Help | Same READMEs, full screen on the display (copied into the frontend build, English by default) |
 | `esp32-modules/module-*/README.md` | Per-module hardware + MQTT |
 | `esp32-modules/module-6/FRIDGE_BLE.md` | Fridge BLE protocol + topics |
 | `RASPBERRY_PI_COMMANDS.md` | Pi management |
@@ -101,6 +103,7 @@ Bulgarian overview: `README_BG.md`.
 ## Features
 
 - Real-time sensors, lighting, climate, appliances
+- Heater Eco / Comfort rules on the backend (module-4 stays start / power / stop). Armed and currently off shows Standby: blue ring, empty flame, not Off
 - Victron energy snapshot (solar, shunt, Orion, **AC charger**)
 - Boiler enabled from inverter **or** live shore AC charger; auto-off only when both are gone
 - Fridge power + BLE mode/temps (module-6)

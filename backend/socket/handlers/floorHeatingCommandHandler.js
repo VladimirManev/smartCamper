@@ -3,6 +3,8 @@
  * Handles floor heating commands from frontend and publishes to MQTT
  */
 
+const { getEventLog } = require("../../src/history/EventLog");
+
 const floorHeatingCommandHandler = (socket, aedes, data) => {
   console.log("🔥 Floor Heating Command received:", data);
 
@@ -26,6 +28,10 @@ const floorHeatingCommandHandler = (socket, aedes, data) => {
   ) {
     // Circle command: circle/{index}/{action}
     mqttTopic = `smartcamper/commands/${moduleId}/circle/${data.index}/${data.action}`;
+    if (data.action === "on" || data.action === "off") {
+      const events = getEventLog();
+      events?.note(`floor:${data.index}`, events.commandOrigin(data.origin));
+    }
 
     // If value exists, add it to payload (for future use)
     if (data.value !== undefined) {

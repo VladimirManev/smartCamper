@@ -10,6 +10,7 @@ import { getThemeColor } from "../utils/getThemeColor";
 const AutotermCardComponent = ({
   name = "Heater",
   status,
+  standby = false,
   onClick,
   onLongPress,
   disabled = false,
@@ -19,9 +20,12 @@ const AutotermCardComponent = ({
   const hasError = typeof status?.errorCode === "number" && status.errorCode > 0;
   const isOn =
     state === "running" ||
+    state === "running?" ||
     state === "starting" ||
     state === "vent" ||
     state === "shutdown";
+  // Armed Eco/Comfort with the burner off: ring stays, flame stays empty.
+  const showStandby = standby && state === "off" && !hasError && !locked;
 
   const [accentBlue, setAccentBlue] = useState("#3b82f6");
   const [accentBlueDark, setAccentBlueDark] = useState("#2563eb");
@@ -45,7 +49,7 @@ const AutotermCardComponent = ({
     buttonState = "on";
   }
 
-  const showRing = isOn || locked;
+  const showRing = isOn || locked || showStandby;
   const isIconOn = isOn || locked;
   const gradientId = "gradient-heater-autoterm-relay";
 
@@ -79,7 +83,7 @@ const AutotermCardComponent = ({
       </defs>
       {showRing && (
         <circle
-          className="horseshoe-fill"
+          className={`horseshoe-fill${showStandby ? " horseshoe-fill--standby" : ""}`}
           cx="100"
           cy="100"
           r="80"

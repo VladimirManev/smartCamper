@@ -3,6 +3,8 @@
  * Handles LED commands from frontend and publishes to MQTT
  */
 
+const { getEventLog } = require("../../src/history/EventLog");
+
 const ledCommandHandler = (socket, aedes, data) => {
   console.log("💡 LED Command received:", data);
 
@@ -26,6 +28,16 @@ const ledCommandHandler = (socket, aedes, data) => {
   ) {
     // Strip command: strip/{index}/{action}
     mqttTopic = `smartcamper/commands/${moduleId}/strip/${data.index}/${data.action}`;
+    const changesPower =
+      data.action === "on" ||
+      data.action === "off" ||
+      data.action === "toggle" ||
+      (data.action === "apply" &&
+        (data.payload?.state === "ON" || data.payload?.state === "OFF"));
+    if (changesPower) {
+      const events = getEventLog();
+      events?.note(`light:${data.index}`, events.commandOrigin(data.origin));
+    }
 
     // If brightness value exists, add it to payload
     if (data.action === "brightness" && typeof data.value === "number") {
@@ -44,6 +56,8 @@ const ledCommandHandler = (socket, aedes, data) => {
   } else if (data.type === "relay" && data.action === "toggle") {
     // Relay command: relay/toggle
     mqttTopic = `smartcamper/commands/${moduleId}/relay/toggle`;
+    const events = getEventLog();
+    events?.note("light:ambient", events.commandOrigin(data.origin));
   } else {
     console.log("❌ Invalid LED command:", data);
     return;

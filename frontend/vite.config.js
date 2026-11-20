@@ -65,6 +65,10 @@ export default defineConfig({
     })
   ],
   server: {
+    // README imports live outside frontend/ and are bundled as raw text.
+    fs: {
+      allow: [".", ".."],
+    },
     // Default localhost — stable on macOS/Cursor sandbox. For phone on LAN: VITE_DEV_HOST=0.0.0.0 npm run dev
     host: process.env.VITE_DEV_HOST || "127.0.0.1",
     port: Number(process.env.VITE_DEV_PORT || 5174),

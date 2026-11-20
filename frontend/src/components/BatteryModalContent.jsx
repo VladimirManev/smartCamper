@@ -21,6 +21,7 @@ import { computeBatteryFlow, getTotalSolarPower } from "../utils/batteryWireAmps
  * @param {boolean} [props.smartShuntOffline]
  * @param {boolean} props.disabled
  * @param {Function} [props.onOpenHistory]
+ * @param {Function} [props.onOpenCharging]
  * @param {"full"|"status"} [props.variant]
  */
 export function BatteryModalContent({
@@ -36,6 +37,7 @@ export function BatteryModalContent({
   smartShuntOffline,
   disabled = false,
   onOpenHistory,
+  onOpenCharging,
   variant = "full",
 }) {
   const statusFlow = useMemo(() => {
@@ -150,6 +152,7 @@ export function BatteryModalContent({
         smartShuntOffline={smartShuntOffline}
         disabled={disabled}
         onOpenHistory={onOpenHistory}
+        onOpenCharging={onOpenCharging}
       />
     </div>
   );

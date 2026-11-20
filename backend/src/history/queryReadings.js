@@ -9,10 +9,18 @@ const ALLOWED_METRICS = new Set([
   "voltage",
   "current",
   "solar_w",
+  "solar_a",
   "orion_output_a",
+  "shore_a",
+  "charge_a",
   "indoor_temp",
   "indoor_humidity",
   "outdoor_temp",
+  "battery_temp",
+  "boiler_bottom",
+  "fresh_level",
+  "gray_level",
+  "toilet_level",
 ]);
 
 const DEFAULT_MAX_POINTS = 200;
@@ -56,7 +64,7 @@ function queryReadings({ metric, hours = 24, maxPoints = DEFAULT_MAX_POINTS }) {
     throw err;
   }
 
-  const safeHours = Math.min(Math.max(Number(hours) || 24, 1), 24 * 30);
+  const safeHours = Math.min(Math.max(Number(hours) || 24, 0.5), 24 * 30);
   const safeMax = Math.min(Math.max(Number(maxPoints) || DEFAULT_MAX_POINTS, 10), 2000);
   const since = Date.now() - safeHours * 60 * 60 * 1000;
   const db = getHistoryDb();

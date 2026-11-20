@@ -208,4 +208,4 @@ Dampers and table buttons work without WiFi/MQTT. Status publishes after reconne
 - ✅ 5 dampers + buttons + safety rule
 - ✅ Table lift (relays, buttons, MQTT)
 - ✅ Autoterm bridge + by-power MQTT (34/27/32/33)
-- ⏳ Cabin thermostat algorithm (own sensor) — later
+- ✅ By-power only. Eco / Comfort cabin rules run on the backend, not on this module

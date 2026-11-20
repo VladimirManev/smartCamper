@@ -25,12 +25,14 @@ const CAP = { x: 48.1, y: 9.35, w: 2.85, h: 5.4, rx: 1 };
  * @param {Object} props
  * @param {number|null} props.charge - State of charge 0–100
  * @param {boolean} props.disabled
+ * @param {boolean} [props.showPercent] - Percent above the icon. Fill still follows charge.
  * @param {Function} [props.onClick]
  * @param {Function} [props.onLongPress]
  */
 export const BatteryCard = ({
   charge,
   disabled = false,
+  showPercent = true,
   onClick,
   onLongPress,
 }) => {
@@ -70,7 +72,7 @@ export const BatteryCard = ({
       role="img"
       aria-label={hasCharge ? `Battery ${pct} percent` : undefined}
     >
-      {hasCharge && (
+      {showPercent && hasCharge && (
         <span className="battery-ios-pct" aria-hidden="true">
           {pct}%
         </span>

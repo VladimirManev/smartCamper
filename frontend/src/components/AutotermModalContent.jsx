@@ -2,7 +2,8 @@
  * Autoterm heater modal:
  * - Status + card-style power button → Mode (Manual | Comfort | Eco)
  * - Manual: power 1–10 (wire 0–9) + damper presets/cards (former Airflow)
- * - Comfort / Eco: target temp + read-only power bars + read-only dampers
+ * - Eco: target temp, read-only power, dampers stay manual
+ * - Comfort: target temp, read-only power, dampers follow the backend program
  * - Panel vent/thermostat lock: stop only
  */
 
@@ -64,13 +65,12 @@ function StepButton({ label, onClick, disabled = false, children }) {
       }`}
       style={{ touchAction: "manipulation" }}
       onPointerUp={(e) => {
+        if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+        // Drop focus so iOS does not keep the last tapped button looking pressed
+        e.currentTarget.blur();
         if (disabled) return;
-        // Touch/pen: act on pointerup and ignore the synthetic click that follows
-        if (e.pointerType === "touch" || e.pointerType === "pen") {
-          e.preventDefault();
-          pointerHandledRef.current = true;
-          fire();
-        }
+        pointerHandledRef.current = true;
+        fire();
       }}
       onClick={() => {
         if (pointerHandledRef.current) {
@@ -191,6 +191,13 @@ function DamperGrid({
 export function AutotermModalContent({
   status,
   disabled = false,
+  appMode = "manual",
+  enabled = true,
+  targetTemp = DEFAULT_TARGET_TEMP,
+  manualPower = 5,
+  onAppModeChange,
+  onTargetTempChange,
+  onManualPowerChange,
   onStart,
   onStop,
   onSetPower,
@@ -207,22 +214,26 @@ export function AutotermModalContent({
   const locked = !!status?.controlLocked;
   const lockReason = status?.lockReason;
   const isOff = state === "off";
+  const errorCode = status?.errorCode || 0;
+  const hasError = errorCode > 0;
   const isOn =
     state === "running" ||
+    state === "running?" ||
     state === "starting" ||
     state === "vent" ||
     state === "shutdown";
+  const standby =
+    enabled &&
+    (appMode === "eco" || appMode === "comfort") &&
+    isOff &&
+    !hasError &&
+    !locked;
 
-  const [appMode, setAppMode] = useState("manual");
-  const [draftPower, setDraftPower] = useState(statusPower);
-  const [targetTemp, setTargetTemp] = useState(DEFAULT_TARGET_TEMP);
+  const [draftPower, setDraftPower] = useState(manualPower);
 
   useEffect(() => {
-    setDraftPower(statusPower);
-  }, [statusPower]);
-
-  const errorCode = status?.errorCode || 0;
-  const hasError = errorCode > 0;
+    setDraftPower(isOff ? manualPower : statusPower);
+  }, [isOff, manualPower, statusPower]);
 
   const lockMessage =
     lockReason === "vent"
@@ -232,7 +243,7 @@ export function AutotermModalContent({
   const canEditPower =
     !disabled && !locked && (isOff || heaterMode === "by-power");
   const displayPower = isOff ? draftPower : statusPower;
-  const statusLabel = formatHeaterStatus(state);
+  const statusLabel = standby ? "Standby" : formatHeaterStatus(state);
   const heaterTemp =
     typeof status?.heaterTemp === "number" ? status.heaterTemp : null;
   const heaterTempLabel =
@@ -244,6 +255,7 @@ export function AutotermModalContent({
     }
     if (isOff) {
       setDraftPower(next);
+      onManualPowerChange?.(next);
       return;
     }
     onSetPower?.(next);
@@ -253,7 +265,7 @@ export function AutotermModalContent({
     if (next < MIN_TARGET_TEMP || next > MAX_TARGET_TEMP || disabled) {
       return;
     }
-    setTargetTemp(next);
+    onTargetTempChange?.(next);
   };
 
   const presetOptions = [
@@ -369,7 +381,7 @@ export function AutotermModalContent({
             <label className="settings-label">Mode</label>
             <CustomDropdown
               value={appMode}
-              onChange={setAppMode}
+              onChange={(mode) => onAppModeChange?.(mode)}
               options={AUTOTERM_APP_MODES}
               disabled={disabled}
               className="settings-dropdown"
@@ -435,7 +447,13 @@ export function AutotermModalContent({
 
               <PowerStepper level={statusPower} canEdit={false} showControls={false} />
 
-              <DamperGrid dampers={dampers} readOnly />
+              <DamperGrid
+                dampers={dampers}
+                disabled={disabled}
+                readOnly={appMode === "comfort"}
+                onDamperToggle={onDamperToggle}
+                onDamperLongPress={onDamperLongPress}
+              />
             </div>
           )}
         </>

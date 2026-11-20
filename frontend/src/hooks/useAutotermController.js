@@ -20,8 +20,16 @@ const DEFAULT_STATUS = {
 /**
  * @param {Object} socket - Socket.io instance
  */
+const DEFAULT_CLIMATE = {
+  mode: "manual",
+  targetTemp: 20,
+  manualPower: 5,
+  enabled: true,
+};
+
 export const useAutotermController = (socket) => {
   const [status, setStatus] = useState(DEFAULT_STATUS);
+  const [climate, setClimate] = useState(DEFAULT_CLIMATE);
 
   useEffect(() => {
     if (!socket) {
@@ -50,9 +58,35 @@ export const useAutotermController = (socket) => {
       });
     };
 
+    const handleClimate = (data) => {
+      if (!data || typeof data !== "object") {
+        return;
+      }
+      setClimate({
+        mode:
+          data.mode === "eco" || data.mode === "comfort" ? data.mode : "manual",
+        targetTemp:
+          Number.isInteger(data.targetTemp) &&
+          data.targetTemp >= 5 &&
+          data.targetTemp <= 30
+            ? data.targetTemp
+            : DEFAULT_CLIMATE.targetTemp,
+        manualPower:
+          Number.isInteger(data.manualPower) &&
+          data.manualPower >= 1 &&
+          data.manualPower <= 10
+            ? data.manualPower
+            : DEFAULT_CLIMATE.manualPower,
+        enabled: data.enabled !== false,
+      });
+    };
+
     socket.on("autotermStatusUpdate", handleUpdate);
+    socket.on("climateSettings", handleClimate);
+    socket.emit("getClimateSettings");
     return () => {
       socket.off("autotermStatusUpdate", handleUpdate);
+      socket.off("climateSettings", handleClimate);
     };
   }, [socket]);
 
@@ -67,5 +101,29 @@ export const useAutotermController = (socket) => {
     [socket]
   );
 
-  return { status, sendAutotermCommand };
+  const updateClimateSettings = useCallback(
+    (partial) => {
+      if (!socket || !socket.connected || !partial) {
+        return;
+      }
+      const heaterActive =
+        status.state === "starting" ||
+        status.state === "running" ||
+        status.state === "running?";
+      setClimate((current) => {
+        const next = { ...current, ...partial };
+        if (
+          (partial.mode === "eco" || partial.mode === "comfort") &&
+          partial.mode !== current.mode
+        ) {
+          next.enabled = heaterActive;
+        }
+        return next;
+      });
+      socket.emit("climateSettings", partial);
+    },
+    [socket, status.state]
+  );
+
+  return { status, climate, sendAutotermCommand, updateClimateSettings };
 };
