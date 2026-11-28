@@ -3467,34 +3467,36 @@ button.soc-history-modal__legend-item--hidden {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.6rem;
+  gap: 1.45rem;
 }
 
-.status-modal__heater-mode,
-.status-modal__heater-status {
-  display: flex;
+.status-modal__heater-lines {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 0.75rem;
+  row-gap: 0.7rem;
   align-items: baseline;
-  gap: 0.45rem;
-  margin: 0;
-  line-height: 1.15;
 }
 
 .status-modal__heater-key {
-  font-size: 0.85rem;
+  justify-self: end;
+  font-size: 0.8rem;
   font-weight: 400;
+  line-height: 1;
   color: var(--color-text-secondary);
 }
 
 .status-modal__heater-value {
   font-weight: 600;
+  line-height: 1;
   color: var(--color-text-primary);
 }
 
-.status-modal__heater-mode .status-modal__heater-value {
-  font-size: 1.7rem;
+.status-modal__heater-value--mode {
+  font-size: 1.65rem;
 }
 
-.status-modal__heater-status .status-modal__heater-value {
+.status-modal__heater-value--status {
   font-size: 1.05rem;
 }
 
