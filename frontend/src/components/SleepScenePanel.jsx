@@ -24,7 +24,7 @@ export const DEFAULT_SLEEP_OPTIONS = {
   boilerOff: true,
   inverterOff: true,
   lightsOffExceptBedroom: true,
-  bathroomAuto10: true,
+  bathroomOn10: true,
   bedroomDimThenOff: true,
   bedroomOffSeconds: SLEEP_BEDROOM_OFF_DEFAULT_SECONDS,
   delay: false,
@@ -46,7 +46,7 @@ export function buildSleepScenePayload(options) {
     boilerOff: options.boilerOff,
     inverterOff: options.inverterOff,
     lightsOffExceptBedroom: options.lightsOffExceptBedroom,
-    bathroomAuto10: options.bathroomAuto10,
+    bathroomOn10: options.bathroomOn10,
     bedroomDimThenOff: options.bedroomDimThenOff,
     bedroomOffSeconds: options.bedroomOffSeconds,
   };
@@ -86,10 +86,10 @@ export function SleepScenePanel({ onApply, onBack }) {
             Lights off
           </SceneOptionRow>
           <SceneOptionRow
-            checked={options.bathroomAuto10}
-            onChange={(v) => setOption("bathroomAuto10", v)}
+            checked={options.bathroomOn10}
+            onChange={(v) => setOption("bathroomOn10", v)}
           >
-            Bath AUTO 10%
+            Bath ON 10%
           </SceneOptionRow>
           <SceneStepperOptionRow
             checked={options.bedroomDimThenOff}

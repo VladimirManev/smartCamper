@@ -336,7 +336,7 @@ export function applyAllOffScene(
  * @property {boolean} boilerOff
  * @property {boolean} inverterOff
  * @property {boolean} lightsOffExceptBedroom
- * @property {boolean} bathroomAuto10
+ * @property {boolean} bathroomOn10
  * @property {boolean} bedroomDimThenOff
  * @property {number} bedroomOffSeconds
  */
@@ -366,7 +366,7 @@ function getSleepLightsOffExceptBedroomPlan(ledStrips, relays, skipBathroom = tr
 }
 
 /**
- * Sleep: off appliances/lights (except bedroom + bathroom), bathroom AUTO @ 10%, bedroom @ 60%, then bedroom and tablet display off after chosen delay.
+ * Sleep: off appliances/lights (except bedroom + bathroom), bathroom hard ON @ 10%, bedroom @ 60%, then bedroom and tablet display off after chosen delay.
  * Returns cleanup to cancel the bedroom off timer (e.g. when re-applying Sleep).
  *
  * @param {SleepSceneContext} ctx
@@ -405,7 +405,7 @@ export function applySleepScene(
     const { stripIndices, toggleAmbient } = getSleepLightsOffExceptBedroomPlan(
       ledStrips,
       relays,
-      options.bathroomAuto10
+      options.bathroomOn10
     );
     for (const index of stripIndices) {
       sendLEDCommand({ type: "strip", index, action: "off" });
@@ -415,14 +415,15 @@ export function applySleepScene(
     }
   }
 
-  if (options.bathroomAuto10) {
+  if (options.bathroomOn10) {
     sendLEDCommand({
       type: "strip",
       index: STRIP_INDEX.bathroom,
       action: "apply",
       payload: {
         brightness: brightnessPercent(10),
-        mode: "auto",
+        mode: "on",
+        state: "ON",
       },
     });
   }
