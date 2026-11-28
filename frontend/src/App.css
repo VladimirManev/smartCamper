@@ -3453,30 +3453,30 @@ button.soc-history-modal__legend-item--hidden {
   transform: scale(1.2);
 }
 
-.status-modal__heater {
+.status-modal__heater.autoterm-modal {
   justify-content: center;
   align-items: center;
-  gap: 0.85rem;
+  gap: 2rem;
   min-height: 0;
   width: 100%;
   padding: 0.2rem 0.35rem 0.4rem;
   --autoterm-power-bars-width: 11rem;
 }
 
-.status-modal__heater-temp {
-  margin: 0;
-  font-size: clamp(2.4rem, 6vh, 3.4rem);
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-primary);
+.status-modal__heater-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
 }
 
-.status-modal__heater-status {
+.status-modal__heater-status,
+.status-modal__heater-mode {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.45rem;
   font-weight: 600;
-  color: var(--color-text-secondary);
+  line-height: 1.15;
+  color: var(--color-text-primary);
 }
 
 .status-modal__heater-dampers {

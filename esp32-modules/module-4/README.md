@@ -165,7 +165,7 @@ pio device monitor
 - UI single click → auto move (20 s); click again → stop
 - `move_up` / `move_down` = hold-to-move; `*_auto` = timed; `stop` = halt
 - Up and down relays never active together
-- **Status panel** (tablet): last rotating slide while the heater is starting, heating, ventilating, shutting down, or in Eco/Comfort standby. Shows heater temperature, status, power bars, and the five dampers. Hidden when the heater is off and no program is armed.
+- **Status panel** (tablet): last rotating slide while the heater is starting, heating, ventilating, shutting down, or in Eco/Comfort standby. Shows status, mode, power bars, and the five dampers. Hidden when the heater is off and no program is armed.
 
 ## Installation & Setup
 

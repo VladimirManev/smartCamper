@@ -3,9 +3,20 @@
  */
 
 import { DamperCard } from "./DamperCard";
-import { formatHeaterStatus, PowerLevelBars } from "./AutotermModalContent";
+import {
+  AUTOTERM_APP_MODES,
+  formatHeaterStatus,
+  PowerLevelBars,
+} from "./AutotermModalContent";
 
 const DAMPER_NAMES = ["Front", "Rear", "Bath", "Shoes", "Cockpit"];
+
+function heaterModeLabel(status, climate) {
+  if (status?.controlLocked && status?.lockReason === "vent") return "Ventilation";
+  if (status?.controlLocked && status?.lockReason === "thermostat") return "Thermostat";
+  const mode = climate?.mode || "manual";
+  return AUTOTERM_APP_MODES.find((item) => item.value === mode)?.label || "Manual";
+}
 const ACTIVE_STATES = new Set([
   "running",
   "running?",
@@ -48,19 +59,20 @@ export function HeaterStatusSlide({ status, climate, dampers = {} }) {
     !!climate?.enabled &&
     (climate.mode === "eco" || climate.mode === "comfort");
   const power = standby ? 0 : Number(status?.power) || 0;
-  const heaterTemp =
-    typeof status?.heaterTemp === "number" ? `${status.heaterTemp}°C` : "—";
   const statusLabel = hasError
     ? `Error ${status.errorCode}`
     : standby
       ? "Standby"
       : formatHeaterStatus(state);
+  const modeLabel = heaterModeLabel(status, climate);
 
   return (
     <div className="status-modal__heater autoterm-modal" aria-label="Heater">
-      <p className="status-modal__heater-temp">{heaterTemp}</p>
-      <p className="status-modal__heater-status">{statusLabel}</p>
-      <PowerLevelBars level={power} allowEmpty />
+      <div className="status-modal__heater-facts">
+        <p className="status-modal__heater-status">{statusLabel}</p>
+        <p className="status-modal__heater-mode">{modeLabel}</p>
+        <PowerLevelBars level={power} allowEmpty />
+      </div>
       <div className="modal-grid status-modal__heater-dampers">
         {DAMPER_NAMES.map((name, index) => (
           <div className="card-wrapper" key={name}>
