@@ -3497,7 +3497,8 @@ button.soc-history-modal__legend-item--hidden {
 }
 
 .status-modal__heater-value--status {
-  font-size: 1.05rem;
+  font-size: 1.5rem;
+  font-weight: 400;
 }
 
 .status-modal__heater .autoterm-power-bars {
