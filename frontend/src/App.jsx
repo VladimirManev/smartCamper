@@ -1190,6 +1190,9 @@ function App() {
           boiler={boiler}
           boilerDisabled={!isModule5Online}
           doors={doors}
+          autotermStatus={autotermStatus}
+          climate={climate}
+          dampers={dampers}
           onActiveSlideChange={handleStatusSlideChange}
         />
       );

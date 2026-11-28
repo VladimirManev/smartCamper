@@ -1,9 +1,10 @@
 /**
  * Tablet Status panel — rotates battery, tanks, boiler, fridge, and doors every 4s.
+ * The heater slide is appended only while the heater is live or in Eco/Comfort standby.
  * Swipe left/right to change slides manually (resets auto-rotate timer).
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BatteryModalContent } from "./BatteryModalContent";
 import { GrayWaterModalContent } from "./GrayWaterModalContent";
 import { FreshWaterModalContent } from "./FreshWaterModalContent";
@@ -11,31 +12,24 @@ import { ToiletUrineModalContent } from "./ToiletUrineModalContent";
 import { FridgeModalContent } from "./FridgeModalContent";
 import { BoilerModalContent } from "./BoilerModalContent";
 import { CamperDoorsStage, DEFAULT_DOORS } from "./CamperDoorsStage";
+import { HeaterStatusSlide, isHeaterStatusVisible } from "./HeaterStatusSlide";
 
-const SLIDES = [
-  "battery",
-  "gray-water",
-  "fresh-water",
-  "toilet-urine",
-  "boiler",
-  "fridge",
-  "doors",
+const BASE_SLIDES = [
+  { id: "battery", title: "Battery" },
+  { id: "gray-water", title: "Gray Water" },
+  { id: "fresh-water", title: "Fresh Water" },
+  { id: "toilet-urine", title: "Toilet" },
+  { id: "boiler", title: "Boiler" },
+  { id: "fridge", title: "Fridge" },
+  { id: "doors", title: "Alarm" },
 ];
-const SLIDE_TITLES = [
-  "Battery",
-  "Gray Water",
-  "Fresh Water",
-  "Toilet",
-  "Boiler",
-  "Fridge",
-  "Alarm",
-];
+const HEATER_SLIDE = { id: "heater", title: "Heater" };
 const ROTATE_MS = 4000;
 const SWIPE_MIN_PX = 45;
 
-function wrapIndex(index) {
-  const n = SLIDES.length;
-  return ((index % n) + n) % n;
+function wrapIndex(index, length) {
+  if (length <= 0) return 0;
+  return ((index % length) + length) % length;
 }
 
 /**
@@ -65,6 +59,9 @@ function wrapIndex(index) {
  * @param {Object} [props.boiler]
  * @param {boolean} [props.boilerDisabled]
  * @param {Object} [props.doors] - { driver, passenger, sliding, rear }
+ * @param {Object} [props.autotermStatus]
+ * @param {Object} [props.climate]
+ * @param {Object} [props.dampers]
  * @param {(title: string) => void} [props.onActiveSlideChange]
  */
 export function StatusModalContent({
@@ -93,30 +90,46 @@ export function StatusModalContent({
   boiler,
   boilerDisabled = false,
   doors = DEFAULT_DOORS,
+  autotermStatus,
+  climate,
+  dampers,
   onActiveSlideChange,
 }) {
+  const showHeater = isHeaterStatusVisible(autotermStatus, climate);
+  const slides = useMemo(
+    () => (showHeater ? [...BASE_SLIDES, HEATER_SLIDE] : BASE_SLIDES),
+    [showHeater],
+  );
   const [activeIndex, setActiveIndex] = useState(0);
+  const safeIndex = Math.min(activeIndex, slides.length - 1);
   const pointerStartRef = useRef(null);
   const suppressClickUntilRef = useRef(0);
 
-  // Auto-advance; restarts whenever the active slide changes (incl. swipe)
   useEffect(() => {
+    if (activeIndex !== safeIndex) {
+      setActiveIndex(safeIndex);
+    }
+  }, [activeIndex, safeIndex]);
+
+  // Auto-advance; restarts whenever the active slide or slide count changes
+  useEffect(() => {
+    const length = slides.length;
     const timerId = window.setTimeout(() => {
-      setActiveIndex((index) => wrapIndex(index + 1));
+      setActiveIndex((index) => wrapIndex(index + 1, length));
     }, ROTATE_MS);
 
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [activeIndex]);
+  }, [activeIndex, slides.length]);
 
   useEffect(() => {
-    onActiveSlideChange?.(SLIDE_TITLES[activeIndex]);
-  }, [activeIndex, onActiveSlideChange]);
+    onActiveSlideChange?.(slides[safeIndex]?.title);
+  }, [safeIndex, slides, onActiveSlideChange]);
 
   const goRelative = useCallback((delta) => {
-    setActiveIndex((index) => wrapIndex(index + delta));
-  }, []);
+    setActiveIndex((index) => wrapIndex(index + delta, slides.length));
+  }, [slides.length]);
 
   const handlePointerDown = (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) {
@@ -156,19 +169,10 @@ export function StatusModalContent({
     }
   };
 
-  const paneClass = (index) =>
-    `status-modal__pane${index === activeIndex ? " status-modal__pane--active" : ""}`;
-
-  return (
-    <div className="status-modal">
-      <div
-        className="status-modal__viewport"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onClickCapture={handleClickCapture}
-      >
-        <div className={paneClass(0)} aria-hidden={activeIndex !== 0}>
+  const renderSlide = (id) => {
+    switch (id) {
+      case "battery":
+        return (
           <BatteryModalContent
             variant="status"
             batteryLevel={batteryLevel}
@@ -184,55 +188,49 @@ export function StatusModalContent({
             disabled={batteryDisabled}
             onOpenHistory={onOpenBatteryHistory}
           />
-        </div>
-        <div className={paneClass(1)} aria-hidden={activeIndex !== 1}>
+        );
+      case "gray-water":
+        return (
           <GrayWaterModalContent
             level={grayWaterLevel}
             temperature={grayWaterTemperature}
             disabled={grayWaterDisabled}
           />
-        </div>
-        <div className={paneClass(2)} aria-hidden={activeIndex !== 2}>
+        );
+      case "fresh-water":
+        return (
           <FreshWaterModalContent
             level={cleanWaterLevel}
             disabled={cleanWaterDisabled}
           />
-        </div>
-        <div className={paneClass(3)} aria-hidden={activeIndex !== 3}>
+        );
+      case "toilet-urine":
+        return (
           <ToiletUrineModalContent
             level={toiletUrineLevel}
             disabled={toiletUrineDisabled}
           />
-        </div>
-        <div
-          className={paneClass(4)}
-          aria-hidden={activeIndex !== 4}
-          aria-label="Boiler"
-        >
+        );
+      case "boiler":
+        return (
           <BoilerModalContent
             boiler={boiler}
             enabled={boiler?.mode === "maintain"}
             disabled={boilerDisabled}
             readOnly
           />
-        </div>
-        <div
-          className={paneClass(5)}
-          aria-hidden={activeIndex !== 5}
-          aria-label="Fridge"
-        >
+        );
+      case "fridge":
+        return (
           <FridgeModalContent
             status={fridgeStatus}
             powerOn={fridgePowerOn}
             disabled={fridgeDisabled}
             readOnly
           />
-        </div>
-        <div
-          className={paneClass(6)}
-          aria-hidden={activeIndex !== 6}
-          aria-label="Camper doors"
-        >
+        );
+      case "doors":
+        return (
           <div className="status-modal__doors">
             <CamperDoorsStage
               doors={doors}
@@ -240,19 +238,52 @@ export function StatusModalContent({
               vanLayerClassName="status-modal__doors-van-layer"
             />
           </div>
-        </div>
+        );
+      case "heater":
+        return (
+          <HeaterStatusSlide
+            status={autotermStatus}
+            climate={climate}
+            dampers={dampers}
+          />
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="status-modal">
+      <div
+        className="status-modal__viewport"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onClickCapture={handleClickCapture}
+      >
+        {slides.map((slide, index) => (
+          <div
+            key={slide.id}
+            className={`status-modal__pane${
+              index === safeIndex ? " status-modal__pane--active" : ""
+            }`}
+            aria-hidden={index !== safeIndex}
+          >
+            {renderSlide(slide.id)}
+          </div>
+        ))}
       </div>
       <div className="status-modal__dots" role="tablist" aria-label="Status slides">
-        {SLIDES.map((slideId, index) => (
+        {slides.map((slide, index) => (
           <button
-            key={slideId}
+            key={slide.id}
             type="button"
             className={`status-modal__dot${
-              index === activeIndex ? " status-modal__dot--active" : ""
+              index === safeIndex ? " status-modal__dot--active" : ""
             }`}
             role="tab"
-            aria-selected={index === activeIndex}
-            aria-label={`Slide ${index + 1} of ${SLIDES.length}`}
+            aria-selected={index === safeIndex}
+            aria-label={`Slide ${index + 1} of ${slides.length}`}
             onClick={() => setActiveIndex(index)}
           />
         ))}

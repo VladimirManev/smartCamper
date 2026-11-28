@@ -3453,6 +3453,37 @@ button.soc-history-modal__legend-item--hidden {
   transform: scale(1.2);
 }
 
+.status-modal__heater {
+  justify-content: center;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 0;
+  width: 100%;
+  padding: 0.2rem 0.35rem 0.4rem;
+  --autoterm-power-bars-width: 11rem;
+}
+
+.status-modal__heater-temp {
+  margin: 0;
+  font-size: clamp(2.4rem, 6vh, 3.4rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.status-modal__heater-status {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.status-modal__heater-dampers {
+  width: 100%;
+  pointer-events: none;
+}
+
 .status-modal__doors {
   display: flex;
   flex: 1;
@@ -6398,6 +6429,21 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
     justify-content: center;
     align-items: center;
     gap: 0;
+  }
+
+  .app.app--tablet-landscape .tablet-embedded-panel__body .status-modal__heater-dampers.modal-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .app.app--tablet-landscape .tablet-embedded-panel__body .status-modal__heater-dampers.modal-grid .led-card {
+    width: 100%;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: 1;
   }
 
   .app.app--tablet-landscape .tablet-embedded-panel__body .modal-grid.table-modal-column .led-card {

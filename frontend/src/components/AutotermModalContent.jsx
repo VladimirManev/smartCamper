@@ -25,7 +25,7 @@ const MAX_TARGET_TEMP = 30;
 
 const DAMPER_NAMES = ["Front", "Rear", "Bath", "Shoes", "Cockpit"];
 
-function formatHeaterStatus(state) {
+export function formatHeaterStatus(state) {
   switch (state) {
     case "off":
       return "Off";
@@ -90,18 +90,25 @@ function StepButton({ label, onClick, disabled = false, children }) {
 const MIN_POWER = 1;
 const MAX_POWER = 10; // Comfort Control / Autoterm: 10 levels (wire 0..9)
 
-/** Autoterm-style power bars: 10 ascending ticks, filled up to `level` (1..10). */
-function PowerLevelBars({ level = 1 }) {
-  const clamped = Math.min(MAX_POWER, Math.max(MIN_POWER, Number(level) || 1));
+/** Autoterm-style power bars: 10 ascending ticks. `allowEmpty` keeps every tick off at 0. */
+export function PowerLevelBars({ level = 1, allowEmpty = false }) {
+  const min = allowEmpty ? 0 : MIN_POWER;
+  const numeric = Number(level);
+  const clamped = Math.min(
+    MAX_POWER,
+    Math.max(min, Number.isFinite(numeric) ? numeric : min),
+  );
   return (
     <div
       className="autoterm-power-bars"
       role="img"
-      aria-label={`Power level ${clamped} of ${MAX_POWER}`}
+      aria-label={
+        clamped === 0 ? "Power off" : `Power level ${clamped} of ${MAX_POWER}`
+      }
     >
       {Array.from({ length: MAX_POWER }, (_, i) => {
         const n = i + 1;
-        const filled = n <= clamped;
+        const filled = clamped > 0 && n <= clamped;
         return (
           <span
             key={n}
