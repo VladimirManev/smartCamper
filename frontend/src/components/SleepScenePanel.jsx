@@ -27,7 +27,6 @@ export const DEFAULT_SLEEP_OPTIONS = {
   bathroomOn10: true,
   bedroomDimThenOff: true,
   bedroomOffSeconds: SLEEP_BEDROOM_OFF_DEFAULT_SECONDS,
-  delay: false,
   delaySeconds: SCENE_DELAY_DEFAULT_SECONDS,
 };
 
@@ -103,9 +102,7 @@ export function SleepScenePanel({ onApply, onBack }) {
             increaseAriaLabel="Increase bedroom off time"
           />
           <SceneDelayOptionRow
-            checked={options.delay}
             delaySeconds={options.delaySeconds}
-            onCheckedChange={(checked) => setOption("delay", checked)}
             onSecondsChange={(delaySeconds) => onChange({ ...options, delaySeconds })}
           />
         </>

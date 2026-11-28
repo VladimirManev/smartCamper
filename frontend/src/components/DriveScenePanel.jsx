@@ -18,7 +18,6 @@ export const DEFAULT_DRIVE_OPTIONS = {
   radiantOff: true,
   pumpOff: true,
   audioOff: true,
-  delay: false,
   delaySeconds: SCENE_DELAY_DEFAULT_SECONDS,
 };
 
@@ -81,9 +80,7 @@ export function DriveScenePanel({ onApply, onBack }) {
             Audio off
           </SceneOptionRow>
           <SceneDelayOptionRow
-            checked={options.delay}
             delaySeconds={options.delaySeconds}
-            onCheckedChange={(checked) => setOption("delay", checked)}
             onSecondsChange={(delaySeconds) => onChange({ ...options, delaySeconds })}
           />
         </>

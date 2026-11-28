@@ -13,7 +13,6 @@ export const DEFAULT_FILM_OPTIONS = {
   audioOn: true,
   kitchenOff: true,
   mainOn: true,
-  delay: false,
   delaySeconds: SCENE_DELAY_DEFAULT_SECONDS,
 };
 
@@ -61,9 +60,7 @@ export function FilmScenePanel({ onApply, onBack }) {
             Main warm 10%
           </SceneOptionRow>
           <SceneDelayOptionRow
-            checked={options.delay}
             delaySeconds={options.delaySeconds}
-            onCheckedChange={(checked) => setOption("delay", checked)}
             onSecondsChange={(delaySeconds) => onChange({ ...options, delaySeconds })}
           />
         </>

@@ -4,8 +4,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export const SCENE_DELAY_OPTIONS = [5, 10, 30, 60, 120];
-export const SCENE_DELAY_DEFAULT_SECONDS = 10;
+export const SCENE_DELAY_OPTIONS = [0, 10, 30, 60, 120, 600];
+export const SCENE_DELAY_DEFAULT_SECONDS = 0;
+
+function formatSceneDelay(seconds) {
+  if (seconds > 0 && seconds % 60 === 0) return `${seconds / 60}m`;
+  return `${seconds}s`;
+}
 
 export function SceneOptionRow({ checked, onChange, children, spanAll = false }) {
   return (
@@ -27,6 +32,7 @@ export function SceneOptionRow({ checked, onChange, children, spanAll = false })
 export function SceneStepperOptionRow({
   checked,
   onCheckedChange,
+  showToggle = true,
   value,
   onValueChange,
   stepOptions,
@@ -48,16 +54,20 @@ export function SceneStepperOptionRow({
 
   return (
     <div className={`scene-drive-option scene-drive-option--delay scene-drive-option--span-all${checked ? " scene-drive-option--checked" : ""}`}>
-      <label className="scene-drive-option__toggle">
-        <input
-          type="checkbox"
-          className="scene-drive-option__input"
-          checked={checked}
-          onChange={(e) => onCheckedChange(e.target.checked)}
-        />
-        <span className="scene-drive-option__control" aria-hidden="true" />
+      {showToggle ? (
+        <label className="scene-drive-option__toggle">
+          <input
+            type="checkbox"
+            className="scene-drive-option__input"
+            checked={checked}
+            onChange={(e) => onCheckedChange(e.target.checked)}
+          />
+          <span className="scene-drive-option__control" aria-hidden="true" />
+          <span className="scene-drive-option__label">{label}</span>
+        </label>
+      ) : (
         <span className="scene-drive-option__label">{label}</span>
-      </label>
+      )}
       <div className="scene-drive-delay-stepper">
         <button
           type="button"
@@ -85,16 +95,16 @@ export function SceneStepperOptionRow({
   );
 }
 
-export function SceneDelayOptionRow({ checked, delaySeconds, onCheckedChange, onSecondsChange }) {
+export function SceneDelayOptionRow({ delaySeconds, onSecondsChange }) {
   return (
     <SceneStepperOptionRow
-      checked={checked}
-      onCheckedChange={onCheckedChange}
+      checked={delaySeconds > 0}
+      showToggle={false}
       value={delaySeconds}
       onValueChange={onSecondsChange}
       stepOptions={SCENE_DELAY_OPTIONS}
       label="Delay"
-      formatValue={(seconds) => `${seconds}s`}
+      formatValue={formatSceneDelay}
       decreaseAriaLabel="Decrease delay"
       increaseAriaLabel="Increase delay"
     />
@@ -195,7 +205,7 @@ export function SceneActionPanel({ title, defaultOptions, buildPayload, onApply,
 
   const handleConfirm = () => {
     const payload = buildPayload(options);
-    if (options.delay) {
+    if (options.delaySeconds > 0) {
       pendingPayloadRef.current = payload;
       setSecondsLeft(options.delaySeconds);
       setView("countdown");

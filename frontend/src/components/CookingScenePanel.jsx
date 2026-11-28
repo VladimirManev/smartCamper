@@ -12,7 +12,6 @@ import {
 export const DEFAULT_COOKING_OPTIONS = {
   inverterOn: true,
   kitchenOn: true,
-  delay: false,
   delaySeconds: SCENE_DELAY_DEFAULT_SECONDS,
 };
 
@@ -55,9 +54,7 @@ export function CookingScenePanel({ onApply, onBack }) {
             Kitchen neutral 70%
           </SceneOptionRow>
           <SceneDelayOptionRow
-            checked={options.delay}
             delaySeconds={options.delaySeconds}
-            onCheckedChange={(checked) => setOption("delay", checked)}
             onSecondsChange={(delaySeconds) => onChange({ ...options, delaySeconds })}
           />
         </>

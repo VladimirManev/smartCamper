@@ -14,7 +14,6 @@ export const DEFAULT_NORMAL_OPTIONS = {
   pumpOn: true,
   wcFanOn: true,
   mainOn: true,
-  delay: false,
   delaySeconds: SCENE_DELAY_DEFAULT_SECONDS,
 };
 
@@ -67,9 +66,7 @@ export function NormalScenePanel({ onApply, onBack }) {
             Main neutral 50%
           </SceneOptionRow>
           <SceneDelayOptionRow
-            checked={options.delay}
             delaySeconds={options.delaySeconds}
-            onCheckedChange={(checked) => setOption("delay", checked)}
             onSecondsChange={(delaySeconds) => onChange({ ...options, delaySeconds })}
           />
         </>
