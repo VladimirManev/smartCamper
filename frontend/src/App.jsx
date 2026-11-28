@@ -120,8 +120,8 @@ import { HELP_DOCS } from "./content/helpDocs";
 import "./App.css";
 
 const DEFAULT_TABLET_PANEL_MODAL = {
-  cardType: "lighting-group",
-  cardName: "Light",
+  cardType: "status",
+  cardName: "Status",
   cardData: null,
 };
 const DEFAULT_LIGHTING_DETAIL = { type: "strip", index: 1, name: "Main" };
