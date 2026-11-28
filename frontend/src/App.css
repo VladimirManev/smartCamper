@@ -3487,6 +3487,20 @@ button.soc-history-modal__legend-item--hidden {
   color: var(--color-text-secondary);
 }
 
+.status-modal__heater .autoterm-power-bars {
+  height: 5rem;
+  width: auto;
+  min-width: 0;
+  gap: 0.42rem;
+}
+
+.status-modal__heater .autoterm-power-bars__bar {
+  width: 0.78rem;
+  height: calc(1rem + var(--bar-index) * 0.42rem);
+  border-width: 2px;
+  border-radius: 0.16rem;
+}
+
 .status-modal__heater-dampers {
   width: 100%;
   pointer-events: none;
