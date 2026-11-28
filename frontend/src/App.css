@@ -3482,10 +3482,17 @@ button.soc-history-modal__legend-item--hidden {
 
 .status-modal__heater-key {
   justify-self: end;
-  font-size: 0.8rem;
   font-weight: 400;
   line-height: 1;
   color: var(--color-text-secondary);
+}
+
+.status-modal__heater-key--mode {
+  font-size: 1.65rem;
+}
+
+.status-modal__heater-key--status {
+  font-size: 1.5rem;
 }
 
 .status-modal__heater-value {

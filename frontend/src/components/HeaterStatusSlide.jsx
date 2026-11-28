@@ -70,11 +70,11 @@ export function HeaterStatusSlide({ status, climate, dampers = {} }) {
     <div className="status-modal__heater autoterm-modal" aria-label="Heater">
       <div className="status-modal__heater-facts">
         <div className="status-modal__heater-lines">
-          <span className="status-modal__heater-key">mode:</span>
+          <span className="status-modal__heater-key status-modal__heater-key--mode">mode:</span>
           <span className="status-modal__heater-value status-modal__heater-value--mode">
             {modeLabel}
           </span>
-          <span className="status-modal__heater-key">status:</span>
+          <span className="status-modal__heater-key status-modal__heater-key--status">status:</span>
           <span className="status-modal__heater-value status-modal__heater-value--status">
             {statusLabel}
           </span>
