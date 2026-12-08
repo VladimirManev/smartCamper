@@ -112,8 +112,11 @@ import { useDisplayWakeOnLight } from "./hooks/useDisplayWakeOnLight";
 import { useDisplayWakeOnPerimeterMotion } from "./hooks/useDisplayWakeOnPerimeterMotion";
 import { useDisplayWakeOnAlarm } from "./hooks/useDisplayWakeOnAlarm";
 import { useDisplaySleepWhenAlarmArmed } from "./hooks/useDisplaySleepWhenAlarmArmed";
+import { useSystemWarnings } from "./hooks/useSystemWarnings";
 import { useSecurityController } from "./hooks/useSecurityController";
 import { DisplayWakeOverlay } from "./components/DisplayWakeOverlay";
+import { NotificationMuteButton } from "./components/NotificationMuteButton";
+import { SystemWarningPanel } from "./components/SystemWarningPanel";
 import { HelpDocScreen } from "./components/HelpDocs";
 import { FusePanelScreen } from "./components/FusePanelScreen";
 import { HELP_DOCS } from "./content/helpDocs";
@@ -391,6 +394,9 @@ function App() {
     }
   }, [isTabletLandscape]);
 
+  const [notificationsMuted, setNotificationsMuted] = useState(false);
+  const [holdDisplayForWarning, setHoldDisplayForWarning] = useState(false);
+
   const {
     isAsleep: isDisplayAsleep,
     isFeatureEnabled: isDisplayBacklightFeatureEnabled,
@@ -403,7 +409,22 @@ function App() {
     isModuleOnline: isModule5Online,
     displayAutoOffOption,
     onTurnOff: handleDisplayTurnOff,
+    pauseAutoOff: holdDisplayForWarning,
   });
+
+  const { activeWarning, acknowledgeWarning } = useSystemWarnings({
+    isTabletLandscape,
+    isMuted: notificationsMuted,
+    isDisplayAsleep,
+    isDisplayFeatureEnabled: isDisplayBacklightFeatureEnabled,
+    turnDisplayOn,
+    turnDisplayOff,
+    toiletUrineLevel,
+  });
+
+  useEffect(() => {
+    setHoldDisplayForWarning(Boolean(activeWarning));
+  }, [activeWarning]);
 
   useDisplayWakeOnLight({
     ledStrips,
@@ -532,8 +553,9 @@ function App() {
   const panelModal = historyOverlay
     ? (modalStack[modalStack.length - 2] ?? null)
     : currentModal;
-  const rawPanelTitle =
-    panelModal?.cardType === "status"
+  const rawPanelTitle = activeWarning
+    ? activeWarning.title
+    : panelModal?.cardType === "status"
       ? statusSlideTitle
       : panelModal?.cardName;
   const tabletPanelTitle =
@@ -2275,22 +2297,37 @@ function App() {
           </div>
           <div className="tablet-split__right panel-surface">
             <div className="tablet-split__right-header">
-              {panelModal && tabletPanelTitle ? (
+              {(activeWarning || panelModal) && tabletPanelTitle ? (
                 <h2 className="tablet-panel-context-title">
                   {tabletPanelTitle}
                 </h2>
               ) : null}
-              {isModuleStatusIconsEnabled() && <StatusIcons socket={socket} />}
+              <div className="tablet-split__right-header-actions">
+                {isModuleStatusIconsEnabled() && <StatusIcons socket={socket} />}
+                <NotificationMuteButton
+                  muted={notificationsMuted}
+                  onMutedChange={setNotificationsMuted}
+                />
+              </div>
             </div>
             <div className="tablet-split__panel-wrap">
-              {panelModal && (
-                <EmbeddedModalPanel
-                  title={tabletPanelTitle}
-                  isNested={modalStack.indexOf(panelModal) > 0}
-                  onBack={closeModal}
-                >
-                  {renderModalContent(panelModal)}
+              {activeWarning ? (
+                <EmbeddedModalPanel title={activeWarning.title} isNested={false}>
+                  <SystemWarningPanel
+                    message={activeWarning.message}
+                    onOk={acknowledgeWarning}
+                  />
                 </EmbeddedModalPanel>
+              ) : (
+                panelModal && (
+                  <EmbeddedModalPanel
+                    title={tabletPanelTitle}
+                    isNested={modalStack.indexOf(panelModal) > 0}
+                    onBack={closeModal}
+                  >
+                    {renderModalContent(panelModal)}
+                  </EmbeddedModalPanel>
+                )
               )}
             </div>
           </div>

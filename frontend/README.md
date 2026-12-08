@@ -32,10 +32,19 @@ React приложение за управление и мониторинг н�
 - **useBatterySystem** - Victron snapshot → energy diagram (вкл. AC charger live/stale)
 - **useApplianceController** - Релета (уреди); fridge power (index 2) идва от module-6 чрез backend
 - **useFridge** - Fridge BLE status (`fridgeStatusUpdate`) + `fridgeCommand`
+- **useSystemWarnings** - Tablet предупреждения (edge + cooldown + звук + wake/restore на дисплея). Първо правило: тоалетна ≥100%
+
+### System warnings (tablet)
+
+- Само **tablet landscape**. Камбанка горе вдясно mute-ва всичко (звук, панел, wake)
+- Warning замества десния панел; OK или 30 s го маха и връща предишното съдържание
+- При поява: звук; без OK до 30 s → втори звук; ако дисплеят е бил off преди събитието → off отново
+- 5 мин cooldown за същото предупреждение; едно активно warning на екран (новото замества)
+- Правила: `src/constants/systemWarnings.js`; звук placeholder: `src/utils/playWarningSound.js`
 
 ### Logs
 
-- Карта Logs в главното меню. Вътре са SOC, Charging, Current, Temp, Humidity, Tanks и Events
+- Карта Logs в главното меню. Вътре са SOC, Charging, Current, Temp, Humidity, Tanks и Events. Иконите остават активни и когато всички модули са offline
 - Charging е една графика с четири линии: Solar, DC-DC, Landstrom и Total (сборът). Легендата е под графиката и показва цвета и амперите в избрания момент. Докосване на ред скрива или показва линията; последната видима остава. Оста се мащабира по видимите линии и винаги включва 0 A
 - Temp е една графика с Indoor, Outdoor, Battery и Boiler (долният сензор). Оста следва най-ниската и най-високата видима стойност, с малък запас. Легендата се държи по същия начин
 - Humidity е вътрешната влажност, една линия от 0 до 100%

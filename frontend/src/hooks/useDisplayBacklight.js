@@ -18,6 +18,7 @@ const TURN_OFF_WAKE_SUPPRESS_MS = 700;
  * @param {boolean} params.isModuleOnline - module-5 online
  * @param {string} params.displayAutoOffOption - localStorage value (seconds string or "never")
  * @param {Function} [params.onTurnOff] - Called when backlight is turned off (e.g. reset tablet panel)
+ * @param {boolean} [params.pauseAutoOff] - Hold display awake (e.g. while a system warning is open)
  */
 export function useDisplayBacklight({
   appliances,
@@ -26,6 +27,7 @@ export function useDisplayBacklight({
   isModuleOnline,
   displayAutoOffOption,
   onTurnOff,
+  pauseAutoOff = false,
 }) {
   const lastWakeAtRef = useRef(0);
   const suppressWakeUntilRef = useRef(0);
@@ -106,6 +108,7 @@ export function useDisplayBacklight({
       !isTabletLandscape ||
       !isModuleOnline ||
       !isBacklightOn ||
+      pauseAutoOff ||
       idleSeconds === null
     ) {
       return;
@@ -120,10 +123,11 @@ export function useDisplayBacklight({
     isBacklightOn,
     isModuleOnline,
     isTabletLandscape,
+    pauseAutoOff,
   ]);
 
   useEffect(() => {
-    if (!isTabletLandscape || !isModuleOnline || !isBacklightOn) {
+    if (!isTabletLandscape || !isModuleOnline || !isBacklightOn || pauseAutoOff) {
       clearAutoOffTimer();
       return undefined;
     }
@@ -157,6 +161,7 @@ export function useDisplayBacklight({
     isBacklightOn,
     isModuleOnline,
     isTabletLandscape,
+    pauseAutoOff,
     startAutoOffTimer,
   ]);
 

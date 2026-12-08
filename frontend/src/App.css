@@ -4133,6 +4133,69 @@ button.soc-history-modal__legend-item--hidden {
   width: 100%;
 }
 
+.system-warning-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 100%;
+  padding: 0.5rem 0.25rem 0.35rem;
+  box-sizing: border-box;
+}
+
+.system-warning-panel__message {
+  margin: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--color-text-primary);
+  font-size: 1.15rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.system-warning-panel__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.system-warning-panel__ok {
+  width: 100%;
+  min-height: 3rem;
+}
+
+.notification-mute-btn {
+  flex-shrink: 0;
+  width: 2.65rem;
+  height: 2.65rem;
+  border: none;
+  border-radius: 0.65rem;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 1px 2px var(--color-black-30);
+}
+
+.notification-mute-btn i {
+  font-size: 1.05rem;
+}
+
+.notification-mute-btn--muted {
+  color: var(--color-text-secondary);
+  opacity: 0.85;
+}
+
+.notification-mute-btn:active {
+  transform: scale(0.96);
+}
+
 .modal-container {
   background: var(--color-bg-secondary);
   border-radius: 20px;
@@ -6778,9 +6841,17 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
     border-bottom: none;
     display: flex;
     align-items: flex-end;
-    justify-content: center;
+    justify-content: space-between;
     gap: 0.65rem;
     min-height: 3.75rem;
+  }
+
+  .app.app--tablet-landscape .tablet-split__right-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    flex-shrink: 0;
   }
 
   .app.app--tablet-landscape .tablet-panel-context-title {
@@ -6789,27 +6860,16 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
     font-size: 1.5rem;
     font-weight: 700;
     letter-spacing: 0.04em;
-    text-align: center;
+    text-align: left;
     color: var(--color-text-primary);
     text-shadow: 0 1px 2px var(--color-black-30);
-  }
-
-  .app.app--tablet-landscape
-    .tablet-split__right-header:has(.status-icons)
-    .tablet-panel-context-title {
-    text-align: left;
-  }
-
-  .app.app--tablet-landscape
-    .tablet-split__right-header:has(.status-icons) {
-    justify-content: space-between;
   }
 
   .app.app--tablet-landscape .tablet-split__right-header .status-icons {
     position: static;
     top: auto;
     left: auto;
-    width: 100%;
+    width: auto;
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 0.55rem;
