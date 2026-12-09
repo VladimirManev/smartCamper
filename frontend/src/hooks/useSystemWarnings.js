@@ -1,21 +1,22 @@
 /**
- * Tablet system warnings: edge-triggered rules, mute, sound, display wake/restore.
+ * Tablet system warnings: latch rules, mute, sound, display wake/restore, unread badge.
  * One active warning at a time; a new warning replaces the current one.
+ *
+ * Toilet: fire once at 100%, then wait for 0% before arming again.
+ * Events are written by the backend; this hook only drives UI.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   TOILET_FULL_WARNING,
   WARNING_AUTO_DISMISS_MS,
-  WARNING_COOLDOWN_MS,
 } from "../constants/systemWarnings";
-import { isToiletUrineCritical } from "../utils/waterLevelCritical";
 import { playWarningSound } from "../utils/playWarningSound";
 
 /**
  * @param {Object} params
  * @param {boolean} params.isTabletLandscape
- * @param {boolean} params.isMuted - mute blocks sound, panel, and display wake
+ * @param {boolean} params.isMuted - mute blocks sound and display wake
  * @param {boolean} params.isDisplayAsleep
  * @param {boolean} params.isDisplayFeatureEnabled
  * @param {Function} params.turnDisplayOn
@@ -32,9 +33,9 @@ export function useSystemWarnings({
   toiletUrineLevel,
 }) {
   const [activeWarning, setActiveWarning] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
 
-  const lastShownAtRef = useRef(/** @type {Record<string, number>} */ ({}));
-  const wasActiveRef = useRef(/** @type {Record<string, boolean>} */ ({}));
+  const toiletArmedRef = useRef(true);
   const pendingDisplayOffRef = useRef(false);
   const dismissTimerRef = useRef(/** @type {ReturnType<typeof setTimeout>|null} */ (null));
   const isAsleepRef = useRef(isDisplayAsleep);
@@ -52,10 +53,21 @@ export function useSystemWarnings({
     }
   }, []);
 
+  const incrementUnread = useCallback(() => {
+    setUnreadCount((n) => n + 1);
+  }, []);
+
+  const clearUnread = useCallback(() => {
+    setUnreadCount(0);
+  }, []);
+
   const finishWarning = useCallback(
-    ({ restoreDisplayOff }) => {
+    ({ restoreDisplayOff, markUnread }) => {
       clearDismissTimer();
       setActiveWarning(null);
+      if (markUnread) {
+        incrementUnread();
+      }
       if (restoreDisplayOff && pendingDisplayOffRef.current) {
         pendingDisplayOffRef.current = false;
         turnDisplayOff();
@@ -63,56 +75,57 @@ export function useSystemWarnings({
       }
       pendingDisplayOffRef.current = false;
     },
-    [clearDismissTimer, turnDisplayOff],
+    [clearDismissTimer, incrementUnread, turnDisplayOff],
   );
 
   const acknowledgeWarning = useCallback(() => {
-    finishWarning({ restoreDisplayOff: false });
+    finishWarning({ restoreDisplayOff: false, markUnread: false });
   }, [finishWarning]);
 
   const showWarning = useCallback(
     (warning) => {
-      if (!tabletRef.current || mutedRef.current) return;
+      if (!tabletRef.current) return;
 
-      const now = Date.now();
-      const lastShown = lastShownAtRef.current[warning.id] || 0;
-      if (now - lastShown < WARNING_COOLDOWN_MS) return;
+      const muted = mutedRef.current;
+      const asleep = isAsleepRef.current;
 
-      lastShownAtRef.current[warning.id] = now;
+      // Muted + display off: no panel / sound / wake — unread immediately.
+      if (muted && asleep) {
+        incrementUnread();
+        return;
+      }
 
-      if (isAsleepRef.current && isDisplayFeatureEnabled) {
+      if (!muted && asleep && isDisplayFeatureEnabled) {
         pendingDisplayOffRef.current = true;
         turnDisplayOn();
       }
 
       clearDismissTimer();
       setActiveWarning(warning);
-      playWarningSound();
+      if (!muted) {
+        playWarningSound();
+      }
 
       dismissTimerRef.current = setTimeout(() => {
-        playWarningSound();
-        finishWarning({ restoreDisplayOff: true });
+        if (!mutedRef.current) {
+          playWarningSound();
+        }
+        finishWarning({ restoreDisplayOff: true, markUnread: true });
       }, WARNING_AUTO_DISMISS_MS);
     },
     [
       clearDismissTimer,
       finishWarning,
+      incrementUnread,
       isDisplayFeatureEnabled,
       turnDisplayOn,
     ],
   );
 
-  // Mute while a warning is open: dismiss without putting the display back to sleep.
-  useEffect(() => {
-    if (isMuted && activeWarning) {
-      finishWarning({ restoreDisplayOff: false });
-    }
-  }, [isMuted, activeWarning, finishWarning]);
-
-  // Leave tablet landscape: clear warning UI.
+  // Leave tablet landscape: treat open warning as unseen.
   useEffect(() => {
     if (!isTabletLandscape && activeWarning) {
-      finishWarning({ restoreDisplayOff: false });
+      finishWarning({ restoreDisplayOff: false, markUnread: true });
     }
   }, [isTabletLandscape, activeWarning, finishWarning]);
 
@@ -122,25 +135,30 @@ export function useSystemWarnings({
     };
   }, [clearDismissTimer]);
 
-  // --- Rules (edge-triggered) ---
-
+  // --- Toilet: 100% once, re-arm at 0% ---
   useEffect(() => {
-    if (!isTabletLandscape) {
-      wasActiveRef.current.toilet_full = isToiletUrineCritical(toiletUrineLevel);
+    if (toiletUrineLevel === null || toiletUrineLevel === undefined) return;
+
+    const level = Number(toiletUrineLevel);
+    if (!Number.isFinite(level)) return;
+
+    if (level <= 0) {
+      toiletArmedRef.current = true;
       return;
     }
 
-    const active = isToiletUrineCritical(toiletUrineLevel);
-    const prev = wasActiveRef.current.toilet_full === true;
-    wasActiveRef.current.toilet_full = active;
+    if (level < 100 || !toiletArmedRef.current) return;
+    // Stay armed until tablet UI can present the warning.
+    if (!isTabletLandscape) return;
 
-    if (active && !prev) {
-      showWarning(TOILET_FULL_WARNING);
-    }
+    toiletArmedRef.current = false;
+    showWarning(TOILET_FULL_WARNING);
   }, [isTabletLandscape, toiletUrineLevel, showWarning]);
 
   return {
     activeWarning,
     acknowledgeWarning,
+    unreadCount,
+    clearUnread,
   };
 }

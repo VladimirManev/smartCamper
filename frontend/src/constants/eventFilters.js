@@ -14,6 +14,7 @@ export const WHAT_OPTIONS = [
   { id: "lights", label: "Lights" },
   { id: "perimeter", label: "Perimeter" },
   { id: "pump", label: "Pump" },
+  { id: "toilet", label: "Toilet" },
   { id: "wc-fan", label: "WC Fan" },
 ];
 
@@ -22,6 +23,7 @@ export const FROM_OPTIONS = [
   { id: "button", label: "Button" },
   { id: "dashboard", label: "Dashboard" },
   { id: "scenes", label: "Scenes" },
+  { id: "warnings", label: "Warnings" },
 ];
 
 export const EMPTY_EVENT_FILTER = {

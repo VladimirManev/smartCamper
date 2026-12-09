@@ -107,6 +107,7 @@ import {
   loadDisplayAutoOffSetting,
   saveDisplayAutoOffSetting,
 } from "./constants/displaySettings";
+import { defaultEventFilter } from "./constants/eventFilters";
 import { useDisplayBacklight } from "./hooks/useDisplayBacklight";
 import { useDisplayWakeOnLight } from "./hooks/useDisplayWakeOnLight";
 import { useDisplayWakeOnPerimeterMotion } from "./hooks/useDisplayWakeOnPerimeterMotion";
@@ -412,7 +413,12 @@ function App() {
     pauseAutoOff: holdDisplayForWarning,
   });
 
-  const { activeWarning, acknowledgeWarning } = useSystemWarnings({
+  const {
+    activeWarning,
+    acknowledgeWarning,
+    unreadCount,
+    clearUnread,
+  } = useSystemWarnings({
     isTabletLandscape,
     isMuted: notificationsMuted,
     isDisplayAsleep,
@@ -456,6 +462,13 @@ function App() {
   const closeModal = () => {
     setModalStack((prevStack) => prevStack.slice(0, -1));
   };
+
+  const openWarningEvents = useCallback(() => {
+    clearUnread();
+    openModal("events", "Events", {
+      initialFilter: { ...defaultEventFilter(), from: ["warnings"] },
+    });
+  }, [clearUnread]);
 
   const openChargingHistory = (nodeId) => {
     const only =
@@ -1072,7 +1085,9 @@ function App() {
     }
 
     if (cardType === "events") {
-      return <EventsModalContent />;
+      return (
+        <EventsModalContent initialFilter={modal.cardData?.initialFilter || null} />
+      );
     }
 
     if (cardType === "soc-history") {
@@ -2307,6 +2322,8 @@ function App() {
                 <NotificationMuteButton
                   muted={notificationsMuted}
                   onMutedChange={setNotificationsMuted}
+                  unreadCount={unreadCount}
+                  onLongPress={openWarningEvents}
                 />
               </div>
             </div>

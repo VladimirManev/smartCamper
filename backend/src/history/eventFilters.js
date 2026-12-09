@@ -14,6 +14,7 @@ const WHAT_FILTERS = {
   lights: ["Kitchen light", "Main light", "Bathroom light", "Bedroom light", "Ambient light"],
   perimeter: ["Perimeter"],
   pump: ["Pump"],
+  toilet: ["Toilet"],
   "wc-fan": ["WC Fan"],
 };
 
@@ -22,6 +23,7 @@ const FROM_FILTERS = {
   button: ["button"],
   dashboard: ["dashboard"],
   scenes: ["All Off", "Cinema", "Cooking", "Drive", "Normal", "Sleep"],
+  warnings: ["warnings"],
 };
 
 function splitKeys(value) {

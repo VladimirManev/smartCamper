@@ -13,7 +13,7 @@ Node.js server: **Express** (HTTP/static), **Socket.io** (WebSocket), **Aedes** 
 | `src/ModuleRegistry.js`   | Tracks module online/offline from heartbeats                           |
 | `src/automation/`         | Eco / Comfort rules (heater power and comfort dampers)                 |
 | `src/history/`            | SQLite history logger (readings; `events` table reserved)              |
-| `data/smartcamper.db`     | Runtime SQLite file (created on start; not committed)                  |
+| `data/smartcamper.db`     | Runtime SQLite file (created on start; not committed). Deploy leaves this and `climate-settings.json` on the Pi alone. |
 
 ## WebSocket: client → server
 
@@ -93,7 +93,7 @@ Phase 1 history logger for charts. Prefer the HTTP API below; `sqlite3` / DB Bro
 | Orion `orion_output_a`, solar battery `solar_a`, shore `shore_a`, combined `charge_a` | Same as current (≥ 0.5 A change or 60 s). `charge_a` is solar + DC-DC + shore |
 | `indoor_temp`, `indoor_humidity`, `outdoor_temp`, `battery_temp`, `boiler_bottom`, `fresh_level`, `gray_level`, `toilet_level` | Every 5 minutes (last known values). Battery is the SmartShunt temperature. Boiler is the lower tank sensor. Tank levels are 0–100% |
 | Retention | 30 days; purge on server start and every 24 h |
-| `events` | A row when a logged state actually changes. A scene start is not a row. `GET /api/history/events` returns the newest 100. `what`, `from`, `fromTs`, and `toTs` filter the page. `beforeTs` and `beforeId` load the next older page inside that filter. `From` is the dashboard, a button, an automatic rule, or a scene name |
+| `events` | A row when a logged state actually changes. A scene start is not a row. `GET /api/history/events` returns the newest 100. `what`, `from`, `fromTs`, and `toTs` filter the page. `beforeTs` and `beforeId` load the next older page inside that filter. `From` is the dashboard, a button, an automatic rule, a scene name, or `warnings`. Toilet at 100% logs `Toilet` / `100%` / `warnings`, then waits for 0% before logging again |
 
 DB path defaults to `backend/data/smartcamper.db`. Override with `HISTORY_DB_PATH`. The `events` table is created but unused for now.
 

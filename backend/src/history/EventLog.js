@@ -61,6 +61,8 @@ class EventLog {
     this.last = new Map();
     this.pending = new Map();
     this.scene = null;
+    /** After a toilet-full warning, wait for 0% before logging another. */
+    this.toiletWarningArmed = true;
     this.insertStmt = db.prepare(
       `INSERT INTO events (ts, type, module, origin, summary, payload_json)
        VALUES (?, ?, ?, ?, ?, ?)`
@@ -186,7 +188,37 @@ class EventLog {
     }
     if (topic === "smartcamper/sensors/module-8/status") {
       this.observeSecurity(parseJson(message));
+      return;
     }
+    if (topic === "smartcamper/sensors/toilet/urine/level") {
+      this.observeToiletUrineLevel(message);
+    }
+  }
+
+  /**
+   * Toilet tank is discrete 0 / 50 / 100. Log Warnings→Toilet 100% once,
+   * then wait until the tank reports 0% before logging again.
+   * First reading at 100% (e.g. boot) is logged.
+   * @param {string} message
+   */
+  observeToiletUrineLevel(message) {
+    const value = parseFloat(message);
+    if (!Number.isFinite(value) || value < 0 || value > 100) return;
+
+    if (value <= 0) {
+      this.toiletWarningArmed = true;
+      return;
+    }
+
+    if (value < 100 || !this.toiletWarningArmed) return;
+
+    this.toiletWarningArmed = false;
+    this.write({
+      name: "Toilet",
+      state: "100%",
+      origin: "warnings",
+      module: "module-5",
+    });
   }
 
   observeLights(data) {

@@ -28,6 +28,7 @@ const ORIGIN_LABEL = {
   dashboard: "Dashboard",
   button: "Button",
   auto: "Auto",
+  warnings: "Warnings",
 };
 
 function pad2(n) {
@@ -74,13 +75,17 @@ function queryFor(filter) {
   return { what: filter.what, from: filter.from, fromTs: range.fromTs, toTs: range.toTs };
 }
 
-export function EventsModalContent() {
+/**
+ * @param {Object} [props]
+ * @param {ReturnType<typeof defaultEventFilter>|null} [props.initialFilter]
+ */
+export function EventsModalContent({ initialFilter = null } = {}) {
   const [events, setEvents] = useState([]);
   const [status, setStatus] = useState("loading");
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState(false);
-  const [filter, setFilter] = useState(defaultEventFilter);
+  const [filter, setFilter] = useState(() => initialFilter || defaultEventFilter());
   const [filterOpen, setFilterOpen] = useState(false);
   const filterKey = JSON.stringify(filter);
 

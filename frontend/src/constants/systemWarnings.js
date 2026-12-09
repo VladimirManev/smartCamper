@@ -3,7 +3,6 @@
  * Add new warning definitions here; evaluate them in useSystemWarnings.
  */
 
-export const WARNING_COOLDOWN_MS = 5 * 60 * 1000;
 export const WARNING_AUTO_DISMISS_MS = 30 * 1000;
 
 /** @typedef {{ id: string, title: string, message: string }} SystemWarningDef */

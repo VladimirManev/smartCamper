@@ -4168,6 +4168,7 @@ button.soc-history-modal__legend-item--hidden {
 }
 
 .notification-mute-btn {
+  position: relative;
   flex-shrink: 0;
   width: 2.65rem;
   height: 2.65rem;
@@ -4181,6 +4182,9 @@ button.soc-history-modal__legend-item--hidden {
   cursor: pointer;
   padding: 0;
   box-shadow: 0 1px 2px var(--color-black-30);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .notification-mute-btn i {
@@ -4194,6 +4198,29 @@ button.soc-history-modal__legend-item--hidden {
 
 .notification-mute-btn:active {
   transform: scale(0.96);
+}
+
+.notification-mute-btn__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 11px;
+  background: var(--color-accent-red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  border: 2px solid var(--color-bg-primary);
+  box-shadow: 0 1px 5px var(--color-black-30);
+  pointer-events: none;
+  user-select: none;
 }
 
 .modal-container {
