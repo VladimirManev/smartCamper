@@ -283,6 +283,7 @@ function buildMockEvents() {
   const rows = [
     { ts: at(0, 12), name: "Main light", state: "off", origin: "Cinema" },
     { ts: at(0, 12), name: "Pump", state: "off", origin: "Cinema" },
+    { ts: at(0, 45), name: "Toilet", state: "100%", origin: "warnings" },
     { ts: at(1, 6), name: "Alarm", state: "siren", origin: null, details: "Driver" },
     { ts: at(1, 6), name: "Door", state: "open", origin: null, details: "Driver" },
     { ts: at(2, 20), name: "Heater", state: "error", origin: null, details: "Flame sensor" },

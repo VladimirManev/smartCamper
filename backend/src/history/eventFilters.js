@@ -35,10 +35,11 @@ function splitKeys(value) {
     .filter(Boolean);
 }
 
-function namesFor(keys, catalog) {
+function namesFor(keys, catalog, { passthrough = false } = {}) {
   const names = [];
   for (const key of keys) {
     if (catalog[key]) names.push(...catalog[key]);
+    else if (passthrough) names.push(key);
   }
   return names;
 }
@@ -63,7 +64,8 @@ function parseEventFilter({ what, from, fromTs, toTs } = {}) {
   }
   return {
     names: namesFor(splitKeys(what), WHAT_FILTERS),
-    origins: namesFor(splitKeys(from), FROM_FILTERS),
+    // Unknown From keys still match origin literally (e.g. "warnings").
+    origins: namesFor(splitKeys(from), FROM_FILTERS, { passthrough: true }),
     fromTs: start,
     toTs: end,
   };
