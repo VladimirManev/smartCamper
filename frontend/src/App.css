@@ -1942,7 +1942,9 @@ body {
   min-height: 0;
   padding: 1.45rem 1.7rem 1.5rem;
   box-sizing: border-box;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--color-bg-primary, #12141a);
 }
 
@@ -2106,7 +2108,7 @@ body {
 }
 
 .events-filter__grid--from {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .events-filter__check {
