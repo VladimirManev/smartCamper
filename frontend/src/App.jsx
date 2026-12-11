@@ -566,9 +566,8 @@ function App() {
   const panelModal = historyOverlay
     ? (modalStack[modalStack.length - 2] ?? null)
     : currentModal;
-  const rawPanelTitle = activeWarning
-    ? activeWarning.title
-    : panelModal?.cardType === "status"
+  const rawPanelTitle =
+    panelModal?.cardType === "status"
       ? statusSlideTitle
       : panelModal?.cardName;
   const tabletPanelTitle =
@@ -2305,14 +2304,25 @@ function App() {
     >
       {isTabletLandscape ? (
         <div className="tablet-split">
-          <div className="tablet-split__left">
+          <div
+            className="tablet-split__left"
+            onPointerDownCapture={
+              activeWarning
+                ? (event) => {
+                    acknowledgeWarning();
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }
+                : undefined
+            }
+          >
             <div className="content-with-image tablet-split__left-inner">
               {mainColumn}
             </div>
           </div>
           <div className="tablet-split__right panel-surface">
             <div className="tablet-split__right-header">
-              {(activeWarning || panelModal) && tabletPanelTitle ? (
+              {panelModal && tabletPanelTitle ? (
                 <h2 className="tablet-panel-context-title">
                   {tabletPanelTitle}
                 </h2>
@@ -2329,8 +2339,9 @@ function App() {
             </div>
             <div className="tablet-split__panel-wrap">
               {activeWarning ? (
-                <EmbeddedModalPanel title={activeWarning.title} isNested={false}>
+                <EmbeddedModalPanel title="" isNested={false}>
                   <SystemWarningPanel
+                    title={activeWarning.title}
                     message={activeWarning.message}
                     onOk={acknowledgeWarning}
                   />
