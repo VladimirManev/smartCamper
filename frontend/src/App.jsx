@@ -1321,6 +1321,12 @@ function App() {
         <WelcomeModalContent
           settings={welcomeSettings}
           onChange={updateWelcomeSettings}
+          onPreview={() => {
+            setWelcomeOpen(true);
+            if (welcomeSettings.soundEnabled && !notificationsMutedRef.current) {
+              playTone(welcomeSettings.tone);
+            }
+          }}
         />
       );
     }
@@ -2639,7 +2645,7 @@ function App() {
 
       <DisplayWakeOverlay isVisible={isDisplayAsleep} onWake={turnDisplayOn} />
 
-      {welcomeOpen && isTabletLandscape ? (
+      {welcomeOpen ? (
         <WelcomeOverlay
           image={welcomeImage(welcomeSettings.imageId)}
           onDismiss={() => setWelcomeOpen(false)}

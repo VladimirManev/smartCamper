@@ -5232,6 +5232,24 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   text-align: center;
 }
 
+.welcome-settings__preview {
+  appearance: none;
+  margin: 0.35rem 0 0;
+  padding: 0.55rem 0.85rem;
+  width: 100%;
+  border: 1px solid var(--color-accent-blue-20, rgba(77, 163, 255, 0.2));
+  border-radius: 10px;
+  background: var(--color-bg-secondary, rgba(255, 255, 255, 0.06));
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.welcome-settings__preview:active {
+  transform: scale(0.98);
+}
+
 .welcome-overlay {
   position: fixed;
   inset: 0;

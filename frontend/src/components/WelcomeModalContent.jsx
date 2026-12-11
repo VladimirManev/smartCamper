@@ -14,8 +14,9 @@ import { playTone } from "../utils/playWarningSound";
  * @param {Object} props
  * @param {import("../constants/welcomeSettings").DEFAULT_WELCOME_SETTINGS} props.settings
  * @param {(patch: Partial<import("../constants/welcomeSettings").DEFAULT_WELCOME_SETTINGS>) => void} props.onChange
+ * @param {() => void} props.onPreview
  */
-export function WelcomeModalContent({ settings, onChange }) {
+export function WelcomeModalContent({ settings, onChange, onPreview }) {
   return (
     <div className="sounds-settings welcome-settings">
       <div className="welcome-settings__quiet">
@@ -78,6 +79,13 @@ export function WelcomeModalContent({ settings, onChange }) {
           })}
         </div>
       </div>
+      <button
+        type="button"
+        className="welcome-settings__preview"
+        onClick={onPreview}
+      >
+        Preview
+      </button>
     </div>
   );
 }
