@@ -2641,7 +2641,7 @@ function App() {
 
       {welcomeOpen && isTabletLandscape ? (
         <WelcomeOverlay
-          src={welcomeImage(welcomeSettings.imageId).src}
+          image={welcomeImage(welcomeSettings.imageId)}
           onDismiss={() => setWelcomeOpen(false)}
         />
       ) : null}

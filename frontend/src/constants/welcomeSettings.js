@@ -1,6 +1,7 @@
 /** Tablet welcome when the sliding door opens after a quiet screen. */
 
-import nightImage from "../assets/van-hero-night.png";
+import ducatoLogo from "../assets/ducato_logo.png";
+import ducatoLogoLight from "../assets/ducato_logo_light.jpeg";
 import dayImage from "../assets/van-hero-day.png";
 
 export const WELCOME_SETTINGS_STORAGE_KEY = "smartcamper_welcome_settings";
@@ -23,8 +24,14 @@ export const WELCOME_TONE_OPTIONS = [
   { value: "dusk", label: "Dusk" },
 ];
 
+/** Optional `lightSrc` enables fade-in → headlights → fade-out on the tablet overlay. */
 export const WELCOME_IMAGES = [
-  { id: "night", label: "Night", src: nightImage },
+  {
+    id: "ducato",
+    label: "Ducato",
+    src: ducatoLogo,
+    lightSrc: ducatoLogoLight,
+  },
   { id: "day", label: "Day", src: dayImage },
 ];
 
@@ -36,7 +43,7 @@ export const DEFAULT_WELCOME_SETTINGS = {
   idle: "6h",
   soundEnabled: true,
   tone: "arrival",
-  imageId: "night",
+  imageId: "ducato",
 };
 
 export function loadWelcomeSettings() {
