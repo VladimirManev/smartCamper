@@ -13,6 +13,7 @@ export const DEFAULT_FILM_OPTIONS = {
   audioOn: true,
   kitchenOff: true,
   mainOn: true,
+  bedroomOn: true,
   delaySeconds: SCENE_DELAY_DEFAULT_SECONDS,
 };
 
@@ -21,6 +22,7 @@ export const DEFAULT_FILM_OPTIONS = {
  * @property {boolean} audioOn
  * @property {boolean} kitchenOff
  * @property {boolean} mainOn
+ * @property {boolean} bedroomOn
  */
 
 /**
@@ -32,6 +34,7 @@ export function buildFilmScenePayload(options) {
     audioOn: options.audioOn,
     kitchenOff: options.kitchenOff,
     mainOn: options.mainOn,
+    bedroomOn: options.bedroomOn,
   };
 }
 
@@ -58,6 +61,9 @@ export function FilmScenePanel({ onApply, onBack }) {
           </SceneOptionRow>
           <SceneOptionRow checked={options.mainOn} onChange={(v) => setOption("mainOn", v)} spanAll>
             Main warm 10%
+          </SceneOptionRow>
+          <SceneOptionRow checked={options.bedroomOn} onChange={(v) => setOption("bedroomOn", v)} spanAll>
+            Bedroom color 20%
           </SceneOptionRow>
           <SceneDelayOptionRow
             delaySeconds={options.delaySeconds}

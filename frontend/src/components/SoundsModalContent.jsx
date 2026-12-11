@@ -15,7 +15,7 @@ import { playTone } from "../utils/playWarningSound";
 export function SoundsModalContent({ settings, onChange }) {
   return (
     <div className="sounds-settings">
-      {SOUND_EVENTS.map((event, index) => {
+      {SOUND_EVENTS.map((event) => {
         const row = settings[event.id];
         return (
           <div className="sounds-settings__row" key={event.id}>
@@ -45,7 +45,6 @@ export function SoundsModalContent({ settings, onChange }) {
               }}
               options={TONE_OPTIONS}
               className="settings-dropdown"
-              menuPlacement={index >= 2 ? "top" : "bottom"}
             />
           </div>
         );

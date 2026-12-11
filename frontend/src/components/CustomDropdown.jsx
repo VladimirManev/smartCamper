@@ -1,10 +1,11 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * CustomDropdown Component
  * Custom dropdown component that matches app design and prevents iOS zoom issues.
- * Option selection uses pointerdown + a short document click swallow so the
- * closing menu does not click-through to controls underneath.
+ * A short tap selects an option. A slide scrolls the list and does not select.
+ * After a tap, the leftover click is swallowed so it does not hit controls under the menu.
  *
  * @param {Object} props - Component props
  * @param {string} props.value - Currently selected value
@@ -13,7 +14,6 @@ import { useState, useRef, useEffect } from "react";
  * @param {string} props.placeholder - Placeholder text (optional)
  * @param {string} props.className - Additional CSS classes (optional)
  * @param {boolean} props.disabled - Whether dropdown is disabled (optional)
- * @param {"bottom"|"top"} props.menuPlacement - Menu opens below (default) or above the button
  */
 export const CustomDropdown = ({
   value,
@@ -22,13 +22,13 @@ export const CustomDropdown = ({
   placeholder = "Select...",
   className = "",
   disabled = false,
-  menuPlacement = "bottom",
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
   const buttonRef = useRef(null);
   const pointerTriggeredToggleRef = useRef(false);
   const suppressClickThroughRef = useRef(false);
+  const optionPointerRef = useRef(null);
 
   // After selecting an option, swallow the leftover click/pointerup that would
   // otherwise hit whatever was under the menu.
@@ -132,6 +132,58 @@ export const CustomDropdown = ({
     setIsOpen(false);
   };
 
+  const handleOptionPointerDown = (event) => {
+    if (disabled) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    optionPointerRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+    };
+  };
+
+  const handleOptionPointerUp = (event, optionValue) => {
+    if (disabled) return;
+    const start = optionPointerRef.current;
+    optionPointerRef.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (dx * dx + dy * dy > 64) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handleSelect(optionValue);
+  };
+
+  // Open in the middle of the modal (the right panel on the tablet), not the screen.
+  const [menuBox, setMenuBox] = useState(null);
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setMenuBox(null);
+      return undefined;
+    }
+
+    const place = () => {
+      const anchor =
+        buttonRef.current?.closest(".tablet-embedded-panel") ||
+        buttonRef.current?.closest(".modal-container");
+      const rect = anchor
+        ? anchor.getBoundingClientRect()
+        : { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight };
+      const width = Math.max(140, rect.width * 0.5);
+      setMenuBox({
+        top: rect.top + rect.height / 2,
+        left: rect.left + rect.width / 2,
+        maxHeight: Math.max(140, Math.min(rect.height * 0.68, 352)),
+        width,
+      });
+    };
+
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [isOpen]);
+
   return (
     <div className={`custom-dropdown-wrapper ${className}`}>
       <button
@@ -174,40 +226,47 @@ export const CustomDropdown = ({
         </svg>
       </button>
 
-      {isOpen && (
-        <div
-          className={`custom-dropdown-menu${
-            menuPlacement === "top" ? " custom-dropdown-menu--top" : ""
-          }`}
-          ref={dropdownRef}
-          role="listbox"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-          }}
-        >
-          {normalizedOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              className={`custom-dropdown-option ${
-                option.value === value ? "selected" : ""
-              }`}
-              style={{ touchAction: "manipulation" }}
-              role="option"
-              aria-selected={option.value === value}
-              onPointerDown={(e) => {
-                if (disabled) return;
-                if (e.button !== undefined && e.button !== 0) return;
-                e.preventDefault();
-                e.stopPropagation();
-                handleSelect(option.value);
-              }}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {isOpen &&
+        menuBox &&
+        createPortal(
+          <div
+            className="custom-dropdown-menu custom-dropdown-menu--center"
+            ref={dropdownRef}
+            role="listbox"
+            style={{
+              top: menuBox.top,
+              left: menuBox.left,
+              width: menuBox.width,
+              maxWidth: menuBox.width,
+              minWidth: menuBox.width,
+              maxHeight: menuBox.maxHeight,
+            }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+            }}
+          >
+            {normalizedOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`custom-dropdown-option ${
+                  option.value === value ? "selected" : ""
+                }`}
+                style={{ touchAction: "pan-y" }}
+                role="option"
+                aria-selected={option.value === value}
+                onPointerDown={handleOptionPointerDown}
+                onPointerUp={(event) => handleOptionPointerUp(event, option.value)}
+                onPointerCancel={() => {
+                  optionPointerRef.current = null;
+                }}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

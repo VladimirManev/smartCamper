@@ -2,7 +2,7 @@
  * Apply scene presets — dispatches commands to lighting and appliances.
  */
 
-import { LED_WHITE_PRESETS } from "../components/LEDStripModalContent";
+import { hueToRgbChannels, LED_WHITE_PRESETS } from "../components/LEDStripModalContent";
 import { SCENE_REQUIRED_MODULES } from "../constants/scenes";
 import {
   AMBIENT_RELAY_INDEX,
@@ -123,8 +123,16 @@ export function applyLightingMasterOn({ sendLEDCommand }) {
   }
 }
 
+/** Red, orange, yellow, green, blue, indigo, violet — same hue wheel as the strip. */
+const RAINBOW_COLOR_HUES = [0, 30, 60, 120, 240, 275, 290];
+
+function randomRainbowChannels() {
+  const hue = RAINBOW_COLOR_HUES[Math.floor(Math.random() * RAINBOW_COLOR_HUES.length)];
+  return hueToRgbChannels(hue);
+}
+
 /**
- * Film: optional audio ON, kitchen OFF, main warm white @ 10%.
+ * Film: optional audio ON, kitchen OFF, main warm white @ 10%, bedroom @ 20% in a random rainbow color.
  *
  * @param {Object} ctx
  * @param {FilmScenePayload} options
@@ -153,6 +161,21 @@ export function applyFilmScene({ sendLEDCommand, sendApplianceCommand, appliance
         state: "ON",
         effect: "normal",
         channels: { ...LED_WHITE_PRESETS.warm },
+      },
+    });
+  }
+
+  if (options.bedroomOn) {
+    sendLEDCommand({
+      type: "strip",
+      index: STRIP_INDEX.bedroom,
+      action: "apply",
+      payload: {
+        brightness: brightnessPercent(20),
+        mode: "on",
+        state: "ON",
+        effect: "normal",
+        channels: randomRainbowChannels(),
       },
     });
   }

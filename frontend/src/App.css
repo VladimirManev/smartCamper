@@ -1444,6 +1444,43 @@ body {
   }
 }
 
+/* Same spot for every field: center of the modal, not the whole screen. */
+.custom-dropdown-menu.custom-dropdown-menu--center {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  width: max-content;
+  min-width: min(12rem, calc(100vw - 2.5rem));
+  max-width: min(18rem, calc(100vw - 2.5rem));
+  max-height: min(28rem, 70vh);
+  transform: translate(-50%, -50%);
+  z-index: 11000;
+  animation: dropdownFadeInCenter 0.2s ease-out;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.custom-dropdown-menu--center .custom-dropdown-option {
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes dropdownFadeInCenter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 8px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
 .custom-dropdown-option {
   width: 100%;
   padding: 0.9rem;
@@ -4875,7 +4912,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   box-sizing: border-box;
 }
 
-/* LED strip modal: same CustomDropdown as Airflow; menu opens up via menuPlacement="top". */
+/* LED strip modal uses the same CustomDropdown as Airflow. The menu opens in the center of the screen. */
 .led-strip-modal__hue-wrap {
   margin-top: 1.35rem;
   width: 100%;
@@ -5049,8 +5086,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   width: 100%;
   height: 1px;
   background: var(--color-accent-blue-30);
-  margin: 0;
-  margin-top: 1rem;
+  margin: 0.5rem 0;
 }
 
 .settings-sounds-entry {
@@ -5073,8 +5109,8 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   flex-shrink: 0;
   width: 150px;
   max-width: 150px;
-  min-height: 2.45rem;
-  padding: 0.6rem;
+  min-height: 2.2rem;
+  padding: 0.3rem 0.6rem;
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.2;
@@ -5098,7 +5134,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   align-items: stretch;
   gap: 0.65rem;
   width: 100%;
-  min-height: 2.75rem;
+  min-height: 2.2rem;
 }
 
 .sounds-settings__row:has(.custom-dropdown-button.open) {
@@ -5110,7 +5146,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   flex: 1;
   min-width: 0;
   height: auto;
-  min-height: 2.75rem;
+  min-height: 2.2rem;
   padding: 0 0.75rem;
   gap: 0.65rem;
   box-sizing: border-box;
@@ -5132,25 +5168,98 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 
 .sounds-settings .settings-dropdown .custom-dropdown-button {
   height: 100%;
-  min-height: 2.75rem;
+  min-height: 2.2rem;
   padding-top: 0;
   padding-bottom: 0;
   box-sizing: border-box;
 }
 
-.sounds-settings .custom-dropdown-menu {
-  max-height: 12rem;
+.welcome-settings {
+  padding: 0.35rem 0.15rem 0.1rem;
+}
+
+.welcome-settings__quiet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 2.2rem;
+}
+
+.welcome-settings__pictures {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.welcome-settings__picture-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.welcome-settings__picture {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.welcome-settings__picture--selected {
+  border-color: var(--color-accent-blue, #4da3ff);
+}
+
+.welcome-settings__picture img {
+  display: block;
+  width: 100%;
+  height: 4.2rem;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.welcome-settings__picture-label {
+  display: block;
+  padding: 0.2rem 0.15rem 0.35rem;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.welcome-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: #000;
+  cursor: pointer;
+}
+
+.welcome-overlay img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 @media screen and (max-width: 768px) {
   .settings-sounds-entry__hint {
-    min-height: 2.9rem;
-    padding: 0.8rem;
+    min-height: 2.2rem;
+    padding: 0.25rem 0.6rem;
     font-size: 16px;
   }
 
   .sounds-settings .settings-dropdown .custom-dropdown-button {
-    min-height: 2.9rem;
+    min-height: 2.2rem;
     font-size: 16px;
   }
 }
@@ -5633,7 +5742,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 }
 
 .settings-dropdown .custom-dropdown-button {
-  padding: 0.6rem;
+  padding: 0.3rem 0.6rem;
   padding-right: 2rem;
   font-size: 0.75rem;
 }
@@ -5641,7 +5750,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 .settings-panel .settings-dropdown .custom-dropdown-button,
 .settings-panel .settings-sounds-entry__hint {
   box-sizing: border-box;
-  min-height: 2.75rem;
+  min-height: 2.2rem;
 }
 
 .settings-panel .settings-dropdown .custom-dropdown-button,
@@ -5651,6 +5760,11 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   text-align: center;
   padding-left: 1.65rem;
   padding-right: 1.65rem;
+}
+
+.settings-panel .settings-dropdown .custom-dropdown-button {
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
 }
 
 .settings-panel .settings-dropdown .custom-dropdown-text,
@@ -5686,7 +5800,10 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 @media screen and (max-width: 768px) {
   .settings-panel .settings-dropdown .custom-dropdown-button,
   .settings-panel .settings-sounds-entry__hint {
-    min-height: 3.15rem;
+    min-height: 2.2rem;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    line-height: 1.2;
   }
 }
 
@@ -5698,7 +5815,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 @media screen and (max-width: 768px) {
   .settings-dropdown .custom-dropdown-button {
     font-size: 16px; /* Prevent iOS zoom */
-    padding: 0.8rem;
+    padding: 0.2rem 0.6rem;
     padding-right: 2rem;
   }
 
@@ -6813,7 +6930,8 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   }
 
   /* Settings (embedded): larger type; compact row; dropdown arrow flush right inside button */
-  .app.app--tablet-landscape .tablet-embedded-panel__body .settings-row {
+  .app.app--tablet-landscape .tablet-embedded-panel__body .settings-row,
+  .app.app--tablet-landscape .tablet-embedded-panel__body .settings-divider {
     max-width: 22rem;
     width: 100%;
     margin-left: auto;
@@ -6834,9 +6952,12 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 
   .app.app--tablet-landscape .tablet-embedded-panel__body .settings-panel .settings-dropdown .custom-dropdown-button,
   .app.app--tablet-landscape .tablet-embedded-panel__body .settings-sounds-entry__hint {
-    min-height: 3.25rem;
+    min-height: 2.2rem;
     box-sizing: border-box;
     font-size: 1rem;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    line-height: 1.2;
   }
 
   .app.app--tablet-landscape .tablet-embedded-panel__body .settings-panel .settings-dropdown .custom-dropdown-button {
@@ -6845,13 +6966,14 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   }
 
   .app.app--tablet-landscape .tablet-embedded-panel__body .settings-sounds-entry__hint {
-    padding: 0.8rem 0.95rem;
+    padding-left: 0.95rem;
+    padding-right: 0.95rem;
   }
 
   .app.app--tablet-landscape .tablet-embedded-panel__body .sounds-settings__row,
   .app.app--tablet-landscape .tablet-embedded-panel__body .sounds-settings__check.scene-drive-option,
   .app.app--tablet-landscape .tablet-embedded-panel__body .sounds-settings .settings-dropdown .custom-dropdown-button {
-    min-height: 3rem;
+    min-height: 2.2rem;
     box-sizing: border-box;
   }
 
@@ -6926,7 +7048,7 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
     justify-content: center;
     text-align: center;
     font-size: 1rem;
-    padding: 0.8rem 2.15rem;
+    padding: 0.25rem 2.15rem;
   }
 
   .app.app--tablet-landscape .tablet-embedded-panel__body .settings-dropdown .custom-dropdown-arrow {

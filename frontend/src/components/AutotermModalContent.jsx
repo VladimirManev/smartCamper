@@ -417,7 +417,6 @@ export function AutotermModalContent({
                   placeholder="Manual"
                   disabled={disabled}
                   className="settings-dropdown"
-                  menuPlacement="top"
                 />
               </div>
 

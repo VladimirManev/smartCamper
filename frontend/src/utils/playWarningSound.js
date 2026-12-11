@@ -202,6 +202,35 @@ const TONE_PLAYERS = {
     tone(ctx, now + 0.15, 247, 1.85, { peak: 0.05, attack: 0.5 });
     tone(ctx, now + 0.4, 294, 1.6, { peak: 0.04, attack: 0.45 });
   },
+  arrival(ctx, now) {
+    [392, 494, 587, 784].forEach((freq, index) => {
+      tone(ctx, now + index * 0.42, freq, 0.72, { peak: 0.11, attack: 0.04 });
+    });
+    tone(ctx, now + 1.7, 523, 1.25, { peak: 0.08, attack: 0.08 });
+    tone(ctx, now + 1.7, 659, 1.25, { peak: 0.07, attack: 0.1 });
+    tone(ctx, now + 1.7, 784, 1.25, { peak: 0.06, attack: 0.12 });
+  },
+  harbor(ctx, now) {
+    tone(ctx, now, 220, 3, { peak: 0.07, attack: 0.5 });
+    tone(ctx, now, 330, 3, { peak: 0.05, attack: 0.65 });
+    tone(ctx, now + 1.15, 440, 1.85, { peak: 0.06, attack: 0.4 });
+  },
+  lantern(ctx, now) {
+    [523, 659, 784, 1046].forEach((freq, index) => {
+      tone(ctx, now + index * 0.68, freq, 1.05, { peak: 0.1, attack: 0.02 });
+      tone(ctx, now + index * 0.68, freq * 2, 0.6, { peak: 0.03, attack: 0.02 });
+    });
+  },
+  home(ctx, now) {
+    [349, 392, 440, 523, 494, 440, 392].forEach((freq, index) => {
+      tone(ctx, now + index * 0.4, freq, 0.58, { peak: 0.12, attack: 0.03 });
+    });
+  },
+  dusk(ctx, now) {
+    tone(ctx, now, 494, 1.6, { peak: 0.09, attack: 0.22, endFreq: 370 });
+    tone(ctx, now, 370, 3, { peak: 0.07, attack: 0.4 });
+    tone(ctx, now + 1.25, 294, 1.75, { peak: 0.08, attack: 0.28 });
+  },
 };
 
 /**

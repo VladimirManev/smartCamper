@@ -414,7 +414,6 @@ export function LEDStripModalContent({
             options={LIGHT_MODE_OPTIONS}
             disabled={disabled}
             placeholder="Light mode"
-            menuPlacement="top"
           />
 
           {lightMode === LIGHT_MODE.RGB && (

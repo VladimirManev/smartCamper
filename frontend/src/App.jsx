@@ -119,12 +119,23 @@ import { useSecurityController } from "./hooks/useSecurityController";
 import { DisplayWakeOverlay } from "./components/DisplayWakeOverlay";
 import { NotificationMuteButton } from "./components/NotificationMuteButton";
 import { SoundsModalContent } from "./components/SoundsModalContent";
+import { WelcomeModalContent } from "./components/WelcomeModalContent";
+import { WelcomeOverlay } from "./components/WelcomeOverlay";
 import {
   loadSoundSettings,
   saveSoundSettings,
 } from "./constants/soundSettings";
 import {
+  ensureWelcomeLastTouch,
+  loadWelcomeSettings,
+  markWelcomeTouch,
+  saveWelcomeSettings,
+  takeWelcomeIfDue,
+  welcomeImage,
+} from "./constants/welcomeSettings";
+import {
   playConfiguredSound,
+  playTone,
   unlockWarningAudio,
 } from "./utils/playWarningSound";
 import { SystemWarningPanel } from "./components/SystemWarningPanel";
@@ -440,16 +451,36 @@ function App() {
     });
   }, []);
 
+  const [welcomeSettings, setWelcomeSettings] = useState(loadWelcomeSettings);
+  const welcomeSettingsRef = useRef(welcomeSettings);
+  welcomeSettingsRef.current = welcomeSettings;
+  const updateWelcomeSettings = useCallback((patch) => {
+    setWelcomeSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveWelcomeSettings(next);
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     const unlock = () => unlockWarningAudio();
     window.addEventListener("pointerdown", unlock);
     return () => window.removeEventListener("pointerdown", unlock);
   }, []);
 
+  useEffect(() => {
+    if (!isTabletLandscape) return undefined;
+    ensureWelcomeLastTouch();
+    const mark = () => markWelcomeTouch();
+    window.addEventListener("pointerdown", mark);
+    return () => window.removeEventListener("pointerdown", mark);
+  }, [isTabletLandscape]);
+
   const prevDoorsRef = useRef(null);
   const doorFlashTimerRef = useRef(null);
   const doorFlashRef = useRef(null);
   const registerDisplayActivityRef = useRef(() => {});
+  const turnDisplayOnRef = useRef(() => {});
   const [doorFlash, setDoorFlash] = useState(false);
   const dismissDoorFlash = useCallback(() => {
     if (doorFlashTimerRef.current) {
@@ -482,7 +513,23 @@ function App() {
     if (!prev) return;
     const opened = DOOR_IDS.some((id) => doors[id] && !prev[id]);
     if (!opened) return;
-    playEventSoundRef.current("doorOpen");
+    const slidingOpened = doors.sliding && !prev.sliding;
+    const showWelcome =
+      slidingOpened &&
+      isTabletLandscape &&
+      takeWelcomeIfDue(welcomeSettingsRef.current);
+    if (showWelcome) {
+      const settings = welcomeSettingsRef.current;
+      turnDisplayOnRef.current();
+      setWelcomeOpen(true);
+      if (settings.soundEnabled && !notificationsMutedRef.current) {
+        playTone(settings.tone);
+      } else {
+        playEventSoundRef.current("doorOpen");
+      }
+    } else {
+      playEventSoundRef.current("doorOpen");
+    }
     registerDisplayActivityRef.current();
     if (!isTabletLandscape) return;
     setDoorFlash(true);
@@ -496,6 +543,10 @@ function App() {
   }, [doors, doorsLive, isTabletLandscape]);
 
   const [holdDisplayForWarning, setHoldDisplayForWarning] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  useEffect(() => {
+    if (!isTabletLandscape) setWelcomeOpen(false);
+  }, [isTabletLandscape]);
 
   const {
     isAsleep: isDisplayAsleep,
@@ -510,9 +561,10 @@ function App() {
     isModuleOnline: isModule5Online,
     displayAutoOffOption,
     onTurnOff: handleDisplayTurnOff,
-    pauseAutoOff: holdDisplayForWarning,
+    pauseAutoOff: holdDisplayForWarning || welcomeOpen,
   });
   registerDisplayActivityRef.current = registerDisplayActivity;
+  turnDisplayOnRef.current = turnDisplayOn;
 
   const {
     activeWarning,
@@ -1264,6 +1316,15 @@ function App() {
       );
     }
 
+    if (cardType === "welcome") {
+      return (
+        <WelcomeModalContent
+          settings={welcomeSettings}
+          onChange={updateWelcomeSettings}
+        />
+      );
+    }
+
     if (cardType === "settings") {
       // Settings modal content
       return (
@@ -1300,6 +1361,15 @@ function App() {
             onClick={() => openModal("sounds", "Sounds")}
           >
             <span className="settings-label">Sounds</span>
+            <span className="settings-sounds-entry__hint">Open</span>
+          </button>
+          <div className="settings-divider"></div>
+          <button
+            type="button"
+            className="settings-row settings-sounds-entry"
+            onClick={() => openModal("welcome", "Welcome")}
+          >
+            <span className="settings-label">Welcome</span>
             <span className="settings-sounds-entry__hint">Open</span>
           </button>
           <div className="settings-divider"></div>
@@ -2568,6 +2638,13 @@ function App() {
       ) : null}
 
       <DisplayWakeOverlay isVisible={isDisplayAsleep} onWake={turnDisplayOn} />
+
+      {welcomeOpen && isTabletLandscape ? (
+        <WelcomeOverlay
+          src={welcomeImage(welcomeSettings.imageId).src}
+          onDismiss={() => setWelcomeOpen(false)}
+        />
+      ) : null}
 
       {!isTabletLandscape &&
         modalStack.map((modal, index) => {
