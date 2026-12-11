@@ -61,7 +61,7 @@
 
 ## История (SQLite)
 
-Тестов обхват: запис на readings (Victron SOC/V/A/solar W, соларен ток, Orion, ландщром, общ зареждащ ток, indoor temp/humidity, outdoor temp, температура на батерията, долна температура на бойлера, нива на трите резервоара). Четене: `GET /api/history/readings?metric=soc&hours=24`. `hours` е от 0.5 до 720. Събитията се четат от `GET /api/history/events` по 100, от най-новите. `what`, `from`, `fromTs` и `toTs` филтрират. `beforeTs` и `beforeId` зареждат следващите по-стари в същия филтър. Пишат се при реална смяна на състояние. Стартът на сцена не се пише. Тоалетна на 100% → ред `Toilet` / `100%` / `warnings`, после чака 0% преди следващ такъв запис. Задържане 30 дни. Подробности в английския `README.md`. Env: `HISTORY_DB_PATH` (опционално).
+Тестов обхват: запис на readings (Victron SOC/V/A/solar W, соларен ток, Orion, ландщром, общ зареждащ ток, indoor temp/humidity, outdoor temp, температура на батерията, долна температура на бойлера, нива на трите резервоара). Четене: `GET /api/history/readings?metric=soc&hours=24`. `hours` е от 0.5 до 720. Събитията се четат от `GET /api/history/events` по 100, от най-новите. `what`, `from`, `fromTs` и `toTs` филтрират. `beforeTs` и `beforeId` зареждат следващите по-стари в същия филтър. Пишат се при реална смяна на състояние. Стартът на сцена не се пише. Warning редове (Toilet / Fresh water / Gray water / Battery, origin `warnings`) с latch преди следващ запис. Задържане 30 дни. Подробности в английския `README.md`. Env: `HISTORY_DB_PATH` (опционално).
 
 ## Стартиране
 

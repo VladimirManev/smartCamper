@@ -5,10 +5,13 @@
 export const WHAT_OPTIONS = [
   { id: "alarm", label: "Alarm" },
   { id: "audio", label: "Audio" },
+  { id: "battery", label: "Battery" },
   { id: "boiler", label: "Boiler" },
   { id: "door", label: "Door" },
   { id: "floor", label: "Floor" },
+  { id: "fresh-water", label: "Fresh water" },
   { id: "fridge", label: "Fridge" },
+  { id: "gray-water", label: "Gray water" },
   { id: "heater", label: "Heater" },
   { id: "inverter", label: "Inverter" },
   { id: "lights", label: "Lights" },

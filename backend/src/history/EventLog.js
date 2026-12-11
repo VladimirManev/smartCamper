@@ -52,6 +52,20 @@ const HEATER_MODES = {
   manual: "Manual",
 };
 
+/** System-warning latch thresholds (match frontend systemWarnings.js). */
+const WARNING = {
+  toiletFireMin: 100,
+  toiletClearMax: 0,
+  freshFireMax: 15,
+  freshClearMin: 35,
+  grayFireMin: 75,
+  grayClearMax: 45,
+  batteryFireMax: 20,
+  batteryClearMin: 25,
+  frostFireMax: 4,
+  frostClearMin: 6,
+};
+
 /** @type {EventLog|null} */
 let active = null;
 
@@ -61,8 +75,13 @@ class EventLog {
     this.last = new Map();
     this.pending = new Map();
     this.scene = null;
-    /** After a toilet-full warning, wait for 0% before logging another. */
-    this.toiletWarningArmed = true;
+    this.warningArmed = {
+      toilet_full: true,
+      fresh_low: true,
+      gray_high: true,
+      battery_low: true,
+      gray_frost: true,
+    };
     this.insertStmt = db.prepare(
       `INSERT INTO events (ts, type, module, origin, summary, payload_json)
        VALUES (?, ?, ?, ?, ?, ?)`
@@ -192,33 +211,139 @@ class EventLog {
     }
     if (topic === "smartcamper/sensors/toilet/urine/level") {
       this.observeToiletUrineLevel(message);
+      return;
+    }
+    if (topic === "smartcamper/sensors/clean-water/level") {
+      this.observeFreshWaterLevel(message);
+      return;
+    }
+    if (topic === "smartcamper/sensors/gray-water/level") {
+      this.observeGrayWaterLevel(message);
+      return;
+    }
+    if (topic === "smartcamper/sensors/gray-water-temperature") {
+      this.observeGrayWaterTemperature(message);
+      return;
+    }
+    if (topic === "smartcamper/sensors/module-6/status") {
+      this.observeBatterySoc(message);
     }
   }
 
   /**
-   * Toilet tank is discrete 0 / 50 / 100. Log Warnings→Toilet 100% once,
-   * then wait until the tank reports 0% before logging again.
-   * First reading at 100% (e.g. boot) is logged.
+   * @param {string} key
+   * @param {number} value
+   * @param {(n: number) => boolean} shouldClear
+   * @param {(n: number) => boolean} shouldFire
+   * @param {{ name: string, state: string, module: string }} row
+   */
+  considerWarning(key, value, shouldClear, shouldFire, row) {
+    if (shouldClear(value)) {
+      this.warningArmed[key] = true;
+      return;
+    }
+    if (!shouldFire(value) || !this.warningArmed[key]) return;
+    this.warningArmed[key] = false;
+    this.write({ ...row, origin: "warnings" });
+  }
+
+  /**
+   * Toilet tank is discrete 0 / 50 / 100. Log once at 100%, re-arm at 0%.
    * @param {string} message
    */
   observeToiletUrineLevel(message) {
     const value = parseFloat(message);
     if (!Number.isFinite(value) || value < 0 || value > 100) return;
+    this.considerWarning(
+      "toilet_full",
+      value,
+      (n) => n <= WARNING.toiletClearMax,
+      (n) => n >= WARNING.toiletFireMin,
+      { name: "Toilet", state: "100%", module: "module-5" }
+    );
+  }
 
-    if (value <= 0) {
-      this.toiletWarningArmed = true;
+  /**
+   * @param {string} message
+   */
+  observeFreshWaterLevel(message) {
+    const value = parseFloat(message);
+    if (!Number.isFinite(value) || value < 0 || value > 100) return;
+    this.considerWarning(
+      "fresh_low",
+      value,
+      (n) => n > WARNING.freshClearMin,
+      (n) => n <= WARNING.freshFireMax,
+      {
+        name: "Fresh water",
+        state: `${Math.round(value)}%`,
+        module: "module-7",
+      }
+    );
+  }
+
+  /**
+   * @param {string} message
+   */
+  observeGrayWaterLevel(message) {
+    const value = parseFloat(message);
+    if (!Number.isFinite(value) || value < 0 || value > 100) return;
+    this.considerWarning(
+      "gray_high",
+      value,
+      (n) => n <= WARNING.grayClearMax,
+      (n) => n >= WARNING.grayFireMin,
+      {
+        name: "Gray water",
+        state: `${Math.round(value)}%`,
+        module: "module-1",
+      }
+    );
+  }
+
+  /**
+   * @param {string} message
+   */
+  observeGrayWaterTemperature(message) {
+    const value = parseFloat(message);
+    if (!Number.isFinite(value) || value < -40 || value > 125) return;
+    this.considerWarning(
+      "gray_frost",
+      value,
+      (n) => n >= WARNING.frostClearMin,
+      (n) => n < WARNING.frostFireMax,
+      {
+        name: "Gray water",
+        state: `${value.toFixed(1)}°C`,
+        module: "module-1",
+      }
+    );
+  }
+
+  /**
+   * @param {string} message - module-6 Victron JSON
+   */
+  observeBatterySoc(message) {
+    let data;
+    try {
+      data = JSON.parse(message);
+    } catch (_) {
       return;
     }
-
-    if (value < 100 || !this.toiletWarningArmed) return;
-
-    this.toiletWarningArmed = false;
-    this.write({
-      name: "Toilet",
-      state: "100%",
-      origin: "warnings",
-      module: "module-5",
-    });
+    const soc = data?.smartshunt?.soc;
+    const value = typeof soc === "number" ? soc : parseFloat(soc);
+    if (!Number.isFinite(value) || value < 0 || value > 100) return;
+    this.considerWarning(
+      "battery_low",
+      value,
+      (n) => n > WARNING.batteryClearMin,
+      (n) => n <= WARNING.batteryFireMax,
+      {
+        name: "Battery",
+        state: `${Math.round(value)}%`,
+        module: "module-6",
+      }
+    );
   }
 
   observeLights(data) {

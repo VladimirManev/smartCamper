@@ -171,7 +171,7 @@ GPIO 16 is free on ESP32-WROOM. On a WROVER board it is wired to PSRAM and canno
 - **Detail modal** — polls module-5 every 5 s while open
 - **Status panel** (tablet) — rotating slide after the toilet. No + or −. Power, 30°, and 60° show the active mode and do not send commands. The setpoint is shown only in maintain mode
 - **Tablet display backlight** (tablet landscape only): long-press clock → off; tap overlay → on; Settings auto-off; wake when a light zone turns on (module-2). Sleep scene turns the backlight off together with the bedroom light, after the bedroom off delay. Relay index **6** in `applianceStatusUpdate`, no dedicated appliance card.
-- **System warnings** (tablet landscape only): backend logs `Toilet` / `100%` / `Warnings` when the tank hits 100%, then waits for 0% before logging again. Frontend shows a right-panel warning (sound + optional display wake). OK = seen; after 30 s without OK a red unread badge appears on the bell (count, `9+`). Mute: no sound/wake; panel still shows if the display is already on. Tap bell = mute; long-press = Events filtered to Warnings. Hook: `useSystemWarnings`.
+- **System warnings** (tablet landscape only): tank/battery/frost alerts with latch bands (Toilet 100%→0%; Fresh ≤15%→>35%; Gray ≥75%→≤45%; Battery ≤20%→>25%; Gray frost <4°C→≥6°C). Backend logs From=`warnings`. Frontend right-panel warning + bell unread badge. Tap bell = mute; long-press = Events filtered to Warnings. Hook: `useSystemWarnings`.
 
 ### Boiler ↔ 230 V (frontend rules)
 

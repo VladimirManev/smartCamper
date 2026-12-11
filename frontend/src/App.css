@@ -1644,7 +1644,8 @@ body {
   overflow: visible;
 }
 
-.water-tank-card-root {
+.water-tank-card-root,
+.battery-card-root {
   position: relative;
   overflow: visible;
 }

@@ -37,10 +37,11 @@ React приложение за управление и мониторинг н�
 ### System warnings (tablet)
 
 - Само **tablet landscape**. Камбанка горе вдясно: tap = mute, long-press = Events с филтър From = Warnings (нулира unread badge)
-- Backend записва event при тоалетна 100% (`Toilet` / `100%` / `Warnings`), после чака 0% преди следващ запис
-- Frontend: warning веднъж при 100%, пак чак след 0%. Mute: без звук и без wake; ако дисплеят вече е on — панелът се показва 30 s; ако е off — само badge веднага
-- Warning замества десния панел; OK = видяно (без badge); без OK до 30 s → втори звук (ако не е mute) → панелът се маха → червен badge с брой невидени (`9+` над 9)
-- Events филтри: What → Toilet; From → Warnings
+- Backend записва warning events (From = Warnings) с latch; frontend показва същия набор на tablet
+- Правила: Toilet ≥100% (clear ≤0%); Fresh ≤15% (clear >35%); Gray ≥75% (clear ≤45%); Battery ≤20% (clear >25%, + badge на картата); Gray frost <4°C (clear ≥6°C)
+- Mute: без звук и без wake; ако дисплеят вече е on — панелът се показва 30 s; ако е off — само unread badge веднага
+- Warning замества десния панел; OK = видяно; без OK до 30 s → втори звук (ако не е mute) → unread badge (`9+`)
+- Events What: Toilet, Fresh water, Gray water, Battery; From → Warnings
 - Правила: `src/constants/systemWarnings.js`; звук placeholder: `src/utils/playWarningSound.js`
 
 ### Logs

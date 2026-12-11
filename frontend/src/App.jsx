@@ -426,6 +426,10 @@ function App() {
     turnDisplayOn,
     turnDisplayOff,
     toiletUrineLevel,
+    cleanWaterLevel,
+    grayWaterLevel,
+    grayWaterTemperature,
+    batteryLevel,
   });
 
   useEffect(() => {

@@ -4,8 +4,9 @@
 
 import { useEffect, useId, useState } from "react";
 import { getThemeColor } from "../utils/getThemeColor";
-import { getBatteryFillColor } from "../utils/batteryFillColor";
+import { getBatteryFillColor, isBatteryCritical } from "../utils/batteryFillColor";
 import { Card } from "./Card";
+import { WaterTankCriticalBadge } from "./WaterTankCriticalBadge";
 
 const VB_W = 52;
 const VB_H = 22;
@@ -131,6 +132,7 @@ export const BatteryCard = ({
 
   return (
     <div className="battery-card-root">
+      <WaterTankCriticalBadge show={!disabled && isBatteryCritical(displayCharge)} />
       <Card
         name="Battery"
         icon={null}

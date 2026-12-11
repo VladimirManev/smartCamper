@@ -5,10 +5,13 @@
 const WHAT_FILTERS = {
   alarm: ["Alarm"],
   audio: ["Audio"],
+  battery: ["Battery"],
   boiler: ["Boiler"],
   door: ["Door"],
   floor: ["Central 1 floor", "Central 2 floor", "Bathroom floor", "Podium floor"],
+  "fresh-water": ["Fresh water"],
   fridge: ["Fridge"],
+  "gray-water": ["Gray water"],
   heater: ["Heater"],
   inverter: ["Inverter"],
   lights: ["Kitchen light", "Main light", "Bathroom light", "Bedroom light", "Ambient light"],

@@ -1,27 +1,43 @@
 /**
  * Tablet system warnings: latch rules, mute, sound, display wake/restore, unread badge.
- * One active warning at a time; a new warning replaces the current one.
- *
- * Toilet: fire once at 100%, then wait for 0% before arming again.
+ * One active warning at a time; a new warning replaces the current one (replaced = unread).
  * Events are written by the backend; this hook only drives UI.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  BATTERY_LOW_WARNING,
+  FRESH_WATER_LOW_WARNING,
+  GRAY_FROST_WARNING,
+  GRAY_WATER_HIGH_WARNING,
   TOILET_FULL_WARNING,
   WARNING_AUTO_DISMISS_MS,
+  isBatteryWarningClear,
+  isBatteryWarningFire,
+  isFreshWarningClear,
+  isFreshWarningFire,
+  isGrayFrostWarningClear,
+  isGrayFrostWarningFire,
+  isGrayHighWarningClear,
+  isGrayHighWarningFire,
+  isToiletWarningClear,
+  isToiletWarningFire,
 } from "../constants/systemWarnings";
 import { playWarningSound } from "../utils/playWarningSound";
 
 /**
  * @param {Object} params
  * @param {boolean} params.isTabletLandscape
- * @param {boolean} params.isMuted - mute blocks sound and display wake
+ * @param {boolean} params.isMuted
  * @param {boolean} params.isDisplayAsleep
  * @param {boolean} params.isDisplayFeatureEnabled
  * @param {Function} params.turnDisplayOn
  * @param {Function} params.turnDisplayOff
  * @param {number|null|undefined} params.toiletUrineLevel
+ * @param {number|null|undefined} params.cleanWaterLevel
+ * @param {number|null|undefined} params.grayWaterLevel
+ * @param {number|null|undefined} params.grayWaterTemperature
+ * @param {number|null|undefined} params.batteryLevel
  */
 export function useSystemWarnings({
   isTabletLandscape,
@@ -31,11 +47,22 @@ export function useSystemWarnings({
   turnDisplayOn,
   turnDisplayOff,
   toiletUrineLevel,
+  cleanWaterLevel,
+  grayWaterLevel,
+  grayWaterTemperature,
+  batteryLevel,
 }) {
   const [activeWarning, setActiveWarning] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const toiletArmedRef = useRef(true);
+  const armedRef = useRef({
+    toilet_full: true,
+    fresh_low: true,
+    gray_high: true,
+    battery_low: true,
+    gray_frost: true,
+  });
+  const activeWarningRef = useRef(null);
   const pendingDisplayOffRef = useRef(false);
   const dismissTimerRef = useRef(/** @type {ReturnType<typeof setTimeout>|null} */ (null));
   const isAsleepRef = useRef(isDisplayAsleep);
@@ -45,6 +72,7 @@ export function useSystemWarnings({
   isAsleepRef.current = isDisplayAsleep;
   mutedRef.current = isMuted;
   tabletRef.current = isTabletLandscape;
+  activeWarningRef.current = activeWarning;
 
   const clearDismissTimer = useCallback(() => {
     if (dismissTimerRef.current) {
@@ -88,9 +116,16 @@ export function useSystemWarnings({
 
       const muted = mutedRef.current;
       const asleep = isAsleepRef.current;
+      const previous = activeWarningRef.current;
+      if (previous && previous.id !== warning.id) {
+        incrementUnread();
+      }
 
       // Muted + display off: no panel / sound / wake — unread immediately.
       if (muted && asleep) {
+        clearDismissTimer();
+        setActiveWarning(null);
+        pendingDisplayOffRef.current = false;
         incrementUnread();
         return;
       }
@@ -122,7 +157,26 @@ export function useSystemWarnings({
     ],
   );
 
-  // Leave tablet landscape: treat open warning as unseen.
+  const consider = useCallback(
+    (id, value, shouldClear, shouldFire, warning) => {
+      if (value === null || value === undefined) return;
+      const n = Number(value);
+      if (!Number.isFinite(n)) return;
+
+      if (shouldClear(n)) {
+        armedRef.current[id] = true;
+        return;
+      }
+
+      if (!shouldFire(n) || !armedRef.current[id]) return;
+      if (!tabletRef.current) return;
+
+      armedRef.current[id] = false;
+      showWarning(warning);
+    },
+    [showWarning],
+  );
+
   useEffect(() => {
     if (!isTabletLandscape && activeWarning) {
       finishWarning({ restoreDisplayOff: false, markUnread: true });
@@ -135,25 +189,55 @@ export function useSystemWarnings({
     };
   }, [clearDismissTimer]);
 
-  // --- Toilet: 100% once, re-arm at 0% ---
   useEffect(() => {
-    if (toiletUrineLevel === null || toiletUrineLevel === undefined) return;
+    consider(
+      "toilet_full",
+      toiletUrineLevel,
+      isToiletWarningClear,
+      isToiletWarningFire,
+      TOILET_FULL_WARNING,
+    );
+  }, [toiletUrineLevel, consider]);
 
-    const level = Number(toiletUrineLevel);
-    if (!Number.isFinite(level)) return;
+  useEffect(() => {
+    consider(
+      "fresh_low",
+      cleanWaterLevel,
+      isFreshWarningClear,
+      isFreshWarningFire,
+      FRESH_WATER_LOW_WARNING,
+    );
+  }, [cleanWaterLevel, consider]);
 
-    if (level <= 0) {
-      toiletArmedRef.current = true;
-      return;
-    }
+  useEffect(() => {
+    consider(
+      "gray_high",
+      grayWaterLevel,
+      isGrayHighWarningClear,
+      isGrayHighWarningFire,
+      GRAY_WATER_HIGH_WARNING,
+    );
+  }, [grayWaterLevel, consider]);
 
-    if (level < 100 || !toiletArmedRef.current) return;
-    // Stay armed until tablet UI can present the warning.
-    if (!isTabletLandscape) return;
+  useEffect(() => {
+    consider(
+      "battery_low",
+      batteryLevel,
+      isBatteryWarningClear,
+      isBatteryWarningFire,
+      BATTERY_LOW_WARNING,
+    );
+  }, [batteryLevel, consider]);
 
-    toiletArmedRef.current = false;
-    showWarning(TOILET_FULL_WARNING);
-  }, [isTabletLandscape, toiletUrineLevel, showWarning]);
+  useEffect(() => {
+    consider(
+      "gray_frost",
+      grayWaterTemperature,
+      isGrayFrostWarningClear,
+      isGrayFrostWarningFire,
+      GRAY_FROST_WARNING,
+    );
+  }, [grayWaterTemperature, consider]);
 
   return {
     activeWarning,
