@@ -1,14 +1,14 @@
 /**
- * Wake tablet display backlight when any light zone turns on while display is asleep.
+ * Wake tablet display backlight when the Main strip turns on while display is asleep.
+ * Other light zones do not wake the display.
  */
 
 import { useEffect, useRef } from "react";
-import { isAnyLightOnForDisplayWake } from "../utils/lightingGroupAggregate";
+import { isMainStripOnForDisplayWake } from "../utils/lightingGroupAggregate";
 
 /**
  * @param {Object} params
  * @param {Record<string, object>} params.ledStrips
- * @param {Record<string, object>} params.relays
  * @param {boolean} params.isAsleep
  * @param {boolean} params.isFeatureEnabled
  * @param {boolean} params.isModuleOnline - module-2 online
@@ -16,7 +16,6 @@ import { isAnyLightOnForDisplayWake } from "../utils/lightingGroupAggregate";
  */
 export function useDisplayWakeOnLight({
   ledStrips,
-  relays,
   isAsleep,
   isFeatureEnabled,
   isModuleOnline,
@@ -33,7 +32,7 @@ export function useDisplayWakeOnLight({
       return;
     }
 
-    const lightOn = isAnyLightOnForDisplayWake(ledStrips, relays);
+    const lightOn = isMainStripOnForDisplayWake(ledStrips);
 
     if (skipInitialRef.current) {
       skipInitialRef.current = false;
@@ -55,5 +54,5 @@ export function useDisplayWakeOnLight({
 
     prevLightOnRef.current = lightOn;
     prevIsAsleepRef.current = isAsleep;
-  }, [ledStrips, relays, isAsleep, isFeatureEnabled, isModuleOnline]);
+  }, [ledStrips, isAsleep, isFeatureEnabled, isModuleOnline]);
 }

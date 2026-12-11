@@ -170,7 +170,7 @@ GPIO 16 е свободен на ESP32-WROOM. На платка WROVER е вър
 - **Карта Toilet** в менюто — жълта течност, надпис **WC**
 - **Модал** — poll на module-5 на всеки 5 s докато е отворен
 - **Status панел** (tablet) — слайд след тоалетната. Няма + и −. Вкл, 30° и 60° показват активния режим и не пращат команди. Заданието се вижда само при поддържане
-- **Подсветка tablet** (само tablet landscape): long-press на часовника → OFF; tap на черен overlay → ON; Settings → Display auto-off; wake при включване на лампа (module-2). Сцената Sleep гаси подсветката заедно със светлината в спалнята, след избраното забавяне. Relay index **6** в `applianceStatusUpdate`, без отделна карта в UI.
+- **Подсветка tablet** (само tablet landscape): long-press на часовника → OFF; tap на черен overlay → ON; Settings → Display auto-off; wake само при включване на главната лента Main (module-2). Kitchen, Bedroom, Bathroom и Ambient не го събуждат. Сцената Sleep гаси подсветката заедно със светлината в спалнята, след избраното забавяне. Relay index **6** в `applianceStatusUpdate`, без отделна карта в UI.
 - **Системни предупреждения** (само tablet landscape): резервоари/батерия/слана с latch (Toilet 100%→0%; Fresh ≤15%→>35%; Gray ≥75%→≤45%; Battery ≤20%→>25%; Gray frost <4°C→≥6°C). Backend пише From=`warnings`. Frontend десен панел + unread badge на камбанката. Tap = mute; long-press = Events с филтър Warnings. Hook: `useSystemWarnings`.
 
 ### Бойлер ↔ 230 V (frontend правила)

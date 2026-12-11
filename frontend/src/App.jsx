@@ -540,7 +540,6 @@ function App() {
 
   useDisplayWakeOnLight({
     ledStrips,
-    relays,
     isAsleep: isDisplayAsleep,
     isFeatureEnabled: isDisplayBacklightFeatureEnabled,
     isModuleOnline: isModule2Online,

@@ -60,18 +60,15 @@ export function getLightingMasterOffPlan(ledStrips, relays) {
   return { stripIndices, toggleAmbient };
 }
 
+/** Main strip — the only lighting zone that wakes the tablet display. */
+export const DISPLAY_WAKE_STRIP_INDEX = 1;
+
 /**
- * Any lighting zone physically ON — used to wake tablet display backlight.
- * Bathroom AUTO: if strip state is ON (e.g. PIR), counts as lit.
+ * Main strip physically ON — used to wake tablet display backlight.
+ * Kitchen, Bedroom, Bathroom, and Ambient do not count.
  * @param {Record<string, { state?: string }>} ledStrips
- * @param {Record<string, { state?: string }>} relays
  * @returns {boolean}
  */
-export function isAnyLightOnForDisplayWake(ledStrips, relays) {
-  for (const index of LIGHTING_GROUP_STRIP_INDICES) {
-    if (ledStrips[index]?.state === "ON") {
-      return true;
-    }
-  }
-  return relays?.[AMBIENT_RELAY_INDEX]?.state === "ON";
+export function isMainStripOnForDisplayWake(ledStrips) {
+  return ledStrips?.[DISPLAY_WAKE_STRIP_INDEX]?.state === "ON";
 }
