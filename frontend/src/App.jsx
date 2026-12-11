@@ -2322,11 +2322,13 @@ function App() {
           </div>
           <div className="tablet-split__right panel-surface">
             <div className="tablet-split__right-header">
-              {panelModal && tabletPanelTitle ? (
+              {!activeWarning && panelModal && tabletPanelTitle ? (
                 <h2 className="tablet-panel-context-title">
                   {tabletPanelTitle}
                 </h2>
-              ) : null}
+              ) : (
+                <span className="tablet-panel-context-title tablet-panel-context-title--spacer" aria-hidden />
+              )}
               <div className="tablet-split__right-header-actions">
                 {isModuleStatusIconsEnabled() && <StatusIcons socket={socket} />}
                 <NotificationMuteButton
