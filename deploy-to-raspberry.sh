@@ -23,6 +23,7 @@
 #    Скриптът ще:
 #    - Тества SSH връзката
 #    - Качи променените файлове (backend, frontend, root файлове)
+#    - Запази на Pi историята (data/*.db) и climate-settings.json
 #    - Автоматично изпълни update-from-local.sh на Pi
 #    - Инсталира зависимости и направи build на frontend
 #    - Рестартира backend service
@@ -328,6 +329,11 @@ logs/
 tmp/
 temp/
 *.tmp
+
+# Runtime data on the Pi (history DB + heater settings) — never overwrite or delete
+data/*.db
+data/*.db-*
+data/climate-settings.json
 
 # Documentation (optional - remove if you want to deploy docs)
 *.md

@@ -844,16 +844,74 @@ function handleMockAutotermCommand(socket, state, climate, payload) {
   }
 }
 
+/**
+ * Fresh/gray/battery: 0→100→0 in these steps, one full trip per LEVEL_CYCLE_MS.
+ * Urine keeps 0 / 50 / 100 and is full once per the same 5 minute cycle.
+ */
+const LEVEL_TRIP = [0, 15, 30, 45, 60, 75, 90, 100, 90, 75, 60, 45, 30, 15];
+const LEVEL_CYCLE_MS = 5 * 60 * 1000;
+const LEVEL_STEP_MS = LEVEL_CYCLE_MS / LEVEL_TRIP.length;
+const URINE_LEVELS = [0, 50, 100];
+const URINE_CYCLE_MS = 5 * 60 * 1000;
+const URINE_SLOT_MS = URINE_CYCLE_MS / URINE_LEVELS.length;
+
+function positiveMod(n, m) {
+  return ((n % m) + m) % m;
+}
+
+function phaseDistance(a, b, steps) {
+  const d = Math.abs(a - b) % steps;
+  return Math.min(d, steps - d);
+}
+
+/** Spread channels so their 0 and 100 steps never land on the same tick. */
+function pickSpreadPhases(count, steps) {
+  const gap = Math.floor(steps / count);
+  const start = Math.floor(Math.random() * steps);
+  const phases = [];
+  for (let i = 0; i < count; i++) {
+    const jitter = Math.floor(Math.random() * 3) - 1;
+    let phase = positiveMod(start + i * gap + jitter, steps);
+    let guard = 0;
+    while (
+      phases.some((existing) => phaseDistance(existing, phase, steps) < 2) &&
+      guard < steps
+    ) {
+      phase = positiveMod(phase + 1, steps);
+      guard += 1;
+    }
+    phases.push(phase);
+  }
+  return phases;
+}
+
+const [cleanPhase, grayPhase, batteryPhase] = pickSpreadPhases(3, LEVEL_TRIP.length);
+const urinePhaseMs = Math.floor(Math.random() * URINE_CYCLE_MS);
+
+function levelOnTrip(nowMs, phaseSteps) {
+  const index = positiveMod(Math.floor(nowMs / LEVEL_STEP_MS) + phaseSteps, LEVEL_TRIP.length);
+  return LEVEL_TRIP[index];
+}
+
+function urineLevel(nowMs) {
+  const slot = positiveMod(
+    Math.floor((nowMs + urinePhaseMs) / URINE_SLOT_MS),
+    URINE_LEVELS.length
+  );
+  return URINE_LEVELS[slot];
+}
+
 function randomSensorPayload() {
   const t = Date.now() / 1000;
+  const now = Date.now();
   return {
     indoorTemperature: Math.round((21.5 + Math.sin(t / 17) * 1.8) * 10) / 10,
     indoorHumidity: Math.min(75, Math.max(30, Math.round(45 + Math.sin(t / 13) * 12))),
     outdoorTemperature: Math.round((7 + Math.cos(t / 19) * 4) * 10) / 10,
-    grayWaterLevel: Math.min(95, Math.max(5, Math.round(40 + Math.sin(t / 23) * 15))),
+    grayWaterLevel: levelOnTrip(now, grayPhase),
     grayWaterTemperature: Math.round((17 + Math.sin(t / 21) * 2) * 10) / 10,
-    cleanWaterLevel: Math.min(95, Math.max(10, Math.round(68 + Math.sin(t / 27) * 22))),
-    toiletUrineLevel: [0, 50, 100][Math.floor(t / 12) % 3],
+    cleanWaterLevel: levelOnTrip(now, cleanPhase),
+    toiletUrineLevel: urineLevel(now),
     timestamp: ts(),
   };
 }
@@ -863,7 +921,7 @@ function randomVictronPayload() {
   const round1 = (v) => Math.round(v * 10) / 10;
   const round2 = (v) => Math.round(v * 100) / 100;
 
-  const soc = Math.min(98, Math.max(8, Math.round(55 + Math.sin(t / 31) * 40)));
+  const soc = levelOnTrip(Date.now(), batteryPhase);
   const scenario = Math.floor(t / 18) % 5;
   const sun = 0.55 + 0.45 * Math.max(0, Math.sin(t / 25));
 
@@ -1258,7 +1316,7 @@ function handleMockSecurityCommand(socket, securityState, zone1Ctrl, payload) {
 
 /** Cycle door combos for alarm door-marker tests */
 function createDoorSimulator(socket, securityState) {
-  const stepMs = Number(process.env.MOCK_DOOR_STEP_MS || 8000);
+  const stepMs = Number(process.env.MOCK_DOOR_STEP_MS || 60000);
   const SCENES = [
     {
       driver: false,
@@ -1661,7 +1719,7 @@ function sendAll(socket, securityState, fridgeState, autotermState, boilerState,
     timestamp: stamp,
   });
 
-  socket.emit("sensorUpdate", { ...STATIC.sensorUpdate, timestamp: stamp });
+  socket.emit("sensorUpdate", randomSensorPayload());
   socket.emit("ledStatusUpdate", {
     ...STATIC.ledStatusUpdate,
     data: STATIC.ledStatusUpdate.data,
@@ -1682,7 +1740,7 @@ function sendAll(socket, securityState, fridgeState, autotermState, boilerState,
     timestamp: stamp,
   });
   emitBoilerStatus(socket, boilerState, applianceState);
-  emitVictronStatus(socket, buildStaticVictronPayload());
+  emitVictronStatus(socket, randomVictronPayload());
   emitFridgeStatus(socket, fridgeState);
   emitSecurityStatus(socket, securityState);
 
@@ -1842,9 +1900,15 @@ server.listen(PORT, () => {
   console.log(`[mock] Exit/entry delay: ${MOCK_EXIT_DELAY_MS / 1000}s / ${MOCK_ENTRY_DELAY_MS / 1000}s`);
   console.log(`[mock] Motion pulse on every round minute (:00)`);
   console.log(
-    `[mock] Front door scenes every ${Number(process.env.MOCK_DOOR_STEP_MS || 8000) / 1000}s (closed → left → right → both)`
+    `[mock] Front door scenes every ${Number(process.env.MOCK_DOOR_STEP_MS || 60000) / 1000}s (closed → left → right → both)`
   );
   console.log(`[mock] Optional: MOCK_SENSOR_INTERVAL_MS (default 4000)`);
+  console.log(
+    `[mock] Tanks/battery ${LEVEL_CYCLE_MS / 1000}s cycle 0→100→0 (~${Math.round(LEVEL_STEP_MS / 1000)}s per step); phases clean=${cleanPhase} gray=${grayPhase} battery=${batteryPhase}`
+  );
+  console.log(
+    `[mock] Urine ${URINE_LEVELS.join("/")} over ${URINE_CYCLE_MS / 1000}s (~${Math.round(URINE_SLOT_MS / 1000)}s each, phase ${urinePhaseMs}ms)`
+  );
   console.log(
     `[mock] Autoterm: MOCK_AUTOTERM_SCENARIO=locked-vent|locked-thermo|error`
   );

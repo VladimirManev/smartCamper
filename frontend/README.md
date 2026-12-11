@@ -40,9 +40,10 @@ React приложение за управление и мониторинг н�
 - Backend записва warning events (From = Warnings) с latch; frontend показва същия набор на tablet
 - Правила: Toilet ≥100% (clear ≤0%); Fresh ≤15% (clear >35%); Gray ≥75% (clear ≤45%); Battery ≤20% (clear >25%, + badge на картата); Gray frost <4°C (clear ≥6°C)
 - Mute: без звук и без wake; ако дисплеят вече е on — панелът се показва 30 s; ако е off — само unread badge веднага
-- Warning замества десния панел; OK = видяно; без OK до 30 s → втори звук (ако не е mute) → unread badge (`9+`)
+- Warning замества десния панел; OK = видяно; без OK до 30 s → втори звук (ако не е mute и ако Warnings е включен) → unread badge (`9+`)
+- Settings → Sounds: отделен модал с чавка и един от тридесет тона за Warnings, Door open, Switch on и Switch off. Всички предупреждения делят един тон. Врата свири само при отваряне. Switch on/off е за осветление, уреди, подово и печката; клапите са без звук. Сцената пуска един път тона на Switch on. Камбанката заглушава всички. Изборът се помни в браузъра
 - Events What: Toilet, Fresh water, Gray water, Battery; From → Warnings
-- Правила: `src/constants/systemWarnings.js`; звук placeholder: `src/utils/playWarningSound.js`
+- Правила: `src/constants/systemWarnings.js`; тонове: `src/utils/playWarningSound.js`; настройки: `src/constants/soundSettings.js`
 
 ### Logs
 

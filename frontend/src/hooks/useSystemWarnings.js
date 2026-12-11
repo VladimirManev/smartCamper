@@ -23,7 +23,6 @@ import {
   isToiletWarningClear,
   isToiletWarningFire,
 } from "../constants/systemWarnings";
-import { playWarningSound } from "../utils/playWarningSound";
 
 /**
  * @param {Object} params
@@ -38,6 +37,7 @@ import { playWarningSound } from "../utils/playWarningSound";
  * @param {number|null|undefined} params.grayWaterLevel
  * @param {number|null|undefined} params.grayWaterTemperature
  * @param {number|null|undefined} params.batteryLevel
+ * @param {() => void} [params.onWarningSound]
  */
 export function useSystemWarnings({
   isTabletLandscape,
@@ -51,6 +51,7 @@ export function useSystemWarnings({
   grayWaterLevel,
   grayWaterTemperature,
   batteryLevel,
+  onWarningSound,
 }) {
   const [activeWarning, setActiveWarning] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -138,12 +139,12 @@ export function useSystemWarnings({
       clearDismissTimer();
       setActiveWarning(warning);
       if (!muted) {
-        playWarningSound();
+        onWarningSound?.();
       }
 
       dismissTimerRef.current = setTimeout(() => {
         if (!mutedRef.current) {
-          playWarningSound();
+          onWarningSound?.();
         }
         finishWarning({ restoreDisplayOff: true, markUnread: true });
       }, WARNING_AUTO_DISMISS_MS);
@@ -153,6 +154,7 @@ export function useSystemWarnings({
       finishWarning,
       incrementUnread,
       isDisplayFeatureEnabled,
+      onWarningSound,
       turnDisplayOn,
     ],
   );

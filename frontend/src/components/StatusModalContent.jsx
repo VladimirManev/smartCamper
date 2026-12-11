@@ -63,6 +63,7 @@ function wrapIndex(index, length) {
  * @param {Object} [props.climate]
  * @param {Object} [props.dampers]
  * @param {(title: string) => void} [props.onActiveSlideChange]
+ * @param {boolean} [props.rotationPaused] - hold the current slide (door-open flash)
  */
 export function StatusModalContent({
   batteryLevel,
@@ -93,7 +94,9 @@ export function StatusModalContent({
   autotermStatus,
   climate,
   dampers,
+  indoorTemperature = null,
   onActiveSlideChange,
+  rotationPaused = false,
 }) {
   const showHeater = isHeaterStatusVisible(autotermStatus, climate);
   const slides = useMemo(
@@ -111,8 +114,10 @@ export function StatusModalContent({
     }
   }, [activeIndex, safeIndex]);
 
-  // Auto-advance; restarts whenever the active slide or slide count changes
+  // Auto-advance; restarts whenever the active slide or slide count changes.
+  // Paused while a door-open flash covers the panel, so the same slide is still there after.
   useEffect(() => {
+    if (rotationPaused) return undefined;
     const length = slides.length;
     const timerId = window.setTimeout(() => {
       setActiveIndex((index) => wrapIndex(index + 1, length));
@@ -121,7 +126,7 @@ export function StatusModalContent({
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [activeIndex, slides.length]);
+  }, [activeIndex, slides.length, rotationPaused]);
 
   useEffect(() => {
     onActiveSlideChange?.(slides[safeIndex]?.title);
@@ -245,6 +250,7 @@ export function StatusModalContent({
             status={autotermStatus}
             climate={climate}
             dampers={dampers}
+            indoorTemperature={indoorTemperature}
           />
         );
       default:

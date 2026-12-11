@@ -187,5 +187,6 @@ You can open it in your browser and see the changes.
 - The script only uploads changed files (rsync)
 - `node_modules` are not uploaded
 - `dist` is uploaded only in `--offline-pi` mode
+- `backend/data/*.db` and `climate-settings.json` are left alone — history and heater target stay on the Pi
 - Backend service is automatically restarted after changes
 - If you have problems, see the "Troubleshooting" section above

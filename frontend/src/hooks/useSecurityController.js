@@ -71,6 +71,7 @@ export function useSecurityController(socket) {
     sliding: false,
     rear: false,
   });
+  const [doorsLive, setDoorsLive] = useState(false);
 
   const zone1PhaseRef = useRef("idle");
   const prevPerimeterLevelsRef = useRef({});
@@ -129,6 +130,7 @@ export function useSecurityController(socket) {
           sliding: !!inputs.doors.sliding,
           rear: !!inputs.doors.rear,
         });
+        setDoorsLive(true);
       }
     };
 
@@ -220,6 +222,7 @@ export function useSecurityController(socket) {
     zone2Armed,
     perimeterLastMotion,
     doors,
+    doorsLive,
     setZone2Armed,
     simulatePerimeterMotion,
     simulateZone1Trip,

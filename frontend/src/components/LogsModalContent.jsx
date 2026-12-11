@@ -8,7 +8,6 @@ import { Card } from "./Card";
 /**
  * @param {Object} props
  * @param {number|null} props.soc
- * @param {boolean} props.disabled
  * @param {Function} props.onOpenSoc
  * @param {Function} props.onOpenCharging
  * @param {Function} props.onOpenCurrent
@@ -19,7 +18,6 @@ import { Card } from "./Card";
  */
 export function LogsModalContent({
   soc = null,
-  disabled = false,
   onOpenSoc,
   onOpenCharging,
   onOpenCurrent,
@@ -34,7 +32,6 @@ export function LogsModalContent({
         <BatteryCard
           charge={soc}
           showPercent={false}
-          disabled={disabled}
           onClick={onOpenSoc}
           onLongPress={onOpenSoc}
         />
@@ -46,8 +43,7 @@ export function LogsModalContent({
           name="Charging"
           icon={<i className="fas fa-charging-station" aria-hidden />}
           buttonState="off"
-          iconState={disabled ? "gray" : "active"}
-          disabled={disabled}
+          iconState="active"
           onClick={onOpenCharging}
           onLongPress={onOpenCharging}
         />
@@ -59,8 +55,7 @@ export function LogsModalContent({
           name="Current"
           icon={<i className="fas fa-bolt" aria-hidden />}
           buttonState="off"
-          iconState={disabled ? "gray" : "active"}
-          disabled={disabled}
+          iconState="active"
           onClick={onOpenCurrent}
           onLongPress={onOpenCurrent}
         />
@@ -72,8 +67,7 @@ export function LogsModalContent({
           name="Temp"
           icon={<i className="fas fa-thermometer-half" aria-hidden />}
           buttonState="off"
-          iconState={disabled ? "gray" : "active"}
-          disabled={disabled}
+          iconState="active"
           onClick={onOpenTemp}
           onLongPress={onOpenTemp}
         />
@@ -85,8 +79,7 @@ export function LogsModalContent({
           name="Humidity"
           icon={<i className="fas fa-tint" aria-hidden />}
           buttonState="off"
-          iconState={disabled ? "gray" : "active"}
-          disabled={disabled}
+          iconState="active"
           onClick={onOpenHumidity}
           onLongPress={onOpenHumidity}
         />
@@ -98,8 +91,7 @@ export function LogsModalContent({
           name="Tanks"
           icon={<i className="fas fa-water" aria-hidden />}
           buttonState="off"
-          iconState={disabled ? "gray" : "active"}
-          disabled={disabled}
+          iconState="active"
           onClick={onOpenTanks}
           onLongPress={onOpenTanks}
         />
@@ -111,8 +103,7 @@ export function LogsModalContent({
           name="Events"
           icon={<i className="fas fa-list" aria-hidden />}
           buttonState="off"
-          iconState={disabled ? "gray" : "active"}
-          disabled={disabled}
+          iconState="active"
           onClick={onOpenEvents}
           onLongPress={onOpenEvents}
         />

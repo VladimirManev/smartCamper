@@ -97,6 +97,7 @@ ssh pi@192.168.4.1
 - ✅ `frontend/dist/` (само в `--offline-pi` режим)
 - ❌ node_modules/ (инсталират се на Pi)
 - ❌ frontend/dist/ (в стандартен режим, build се на Pi)
+- ❌ `backend/data/*.db` и `climate-settings.json` (остават на Pi — история и задание на парното)
 - ❌ .git/ директория
 - ❌ Временни и IDE файлове
 

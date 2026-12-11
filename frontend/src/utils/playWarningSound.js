@@ -1,6 +1,6 @@
 /**
- * Placeholder warning beep via Web Audio API (no asset file).
- * Replace later with a chosen sound file if desired.
+ * Short UI tones via Web Audio API (no asset files).
+ * Tone choice lives in Settings → Sounds.
  */
 
 let sharedCtx = null;
@@ -23,39 +23,220 @@ export function unlockWarningAudio() {
   }
 }
 
+/** @type {OscillatorNode[]} */
+let activeOscs = [];
+
+function stopActiveTones() {
+  const ending = activeOscs;
+  activeOscs = [];
+  for (const osc of ending) {
+    try {
+      osc.stop();
+    } catch {
+      // Already stopped.
+    }
+  }
+}
+
 /**
- * Short two-tone alert. Safe to call often; failures are ignored.
+ * @param {AudioContext} ctx
+ * @param {number} start
+ * @param {number} freq
+ * @param {number} duration
+ * @param {{ type?: OscillatorType, peak?: number, attack?: number, endFreq?: number }} [options]
  */
-export function playWarningSound() {
+function tone(ctx, start, freq, duration, options = {}) {
+  const type = options.type || "sine";
+  const peak = options.peak ?? 0.18;
+  const attack = Math.min(options.attack ?? 0.03, duration * 0.45);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), start + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  gain.connect(ctx.destination);
+
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(Math.max(freq, 1), start);
+  if (options.endFreq) {
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(options.endFreq, 1),
+      start + duration,
+    );
+  }
+  osc.connect(gain);
+  osc.start(start);
+  osc.stop(start + duration + 0.02);
+  activeOscs.push(osc);
+  osc.onended = () => {
+    activeOscs = activeOscs.filter((item) => item !== osc);
+  };
+}
+
+/** @type {Record<string, (ctx: AudioContext, now: number) => void>} */
+const TONE_PLAYERS = {
+  alert(ctx, now) {
+    tone(ctx, now, 880, 0.16, { peak: 0.22 });
+    tone(ctx, now + 0.16, 1175, 0.22, { peak: 0.22 });
+  },
+  chime(ctx, now) {
+    tone(ctx, now, 1046, 0.28, { peak: 0.2 });
+  },
+  rise(ctx, now) {
+    tone(ctx, now, 523, 0.16);
+    tone(ctx, now + 0.14, 784, 0.2);
+  },
+  fall(ctx, now) {
+    tone(ctx, now, 784, 0.16);
+    tone(ctx, now + 0.14, 523, 0.2);
+  },
+  ping(ctx, now) {
+    tone(ctx, now, 1568, 0.12, { peak: 0.16 });
+  },
+  knock(ctx, now) {
+    tone(ctx, now, 180, 0.09, { type: "triangle", peak: 0.32 });
+    tone(ctx, now + 0.12, 140, 0.1, { type: "triangle", peak: 0.28 });
+  },
+  bell(ctx, now) {
+    tone(ctx, now, 660, 0.45);
+    tone(ctx, now, 990, 0.32, { peak: 0.07 });
+  },
+  blip(ctx, now) {
+    tone(ctx, now, 988, 0.08, { peak: 0.16 });
+    tone(ctx, now + 0.1, 988, 0.08, { peak: 0.16 });
+    tone(ctx, now + 0.2, 1318, 0.1, { peak: 0.16 });
+  },
+  soft(ctx, now) {
+    tone(ctx, now, 392, 0.36, { peak: 0.14, attack: 0.06 });
+  },
+  triad(ctx, now) {
+    tone(ctx, now, 523, 0.14);
+    tone(ctx, now + 0.12, 659, 0.14);
+    tone(ctx, now + 0.24, 784, 0.18);
+  },
+  glass(ctx, now) {
+    tone(ctx, now, 1760, 0.22, { peak: 0.12, attack: 0.01 });
+    tone(ctx, now, 2349, 0.16, { peak: 0.05, attack: 0.01 });
+  },
+  pop(ctx, now) {
+    tone(ctx, now, 620, 0.16, { type: "triangle", peak: 0.2, endFreq: 240, attack: 0.01 });
+  },
+  drop(ctx, now) {
+    tone(ctx, now, 1480, 0.32, { peak: 0.14, endFreq: 740, attack: 0.01 });
+  },
+  bubble(ctx, now) {
+    tone(ctx, now, 420, 0.34, { peak: 0.16, endFreq: 980, attack: 0.02 });
+  },
+  tap(ctx, now) {
+    tone(ctx, now, 1320, 0.09, { peak: 0.12, attack: 0.005 });
+  },
+  click(ctx, now) {
+    tone(ctx, now, 2100, 0.05, { peak: 0.1, attack: 0.004 });
+    tone(ctx, now, 700, 0.04, { type: "triangle", peak: 0.08, attack: 0.004 });
+  },
+  coin(ctx, now) {
+    tone(ctx, now, 1319, 0.16, { peak: 0.14 });
+    tone(ctx, now + 0.09, 1976, 0.28, { peak: 0.12 });
+  },
+  notice(ctx, now) {
+    tone(ctx, now, 523, 0.45, { peak: 0.14, attack: 0.04 });
+    tone(ctx, now + 0.28, 784, 0.7, { peak: 0.12, attack: 0.05 });
+  },
+  message(ctx, now) {
+    tone(ctx, now, 523, 0.28, { peak: 0.13, attack: 0.03 });
+    tone(ctx, now + 0.22, 659, 0.28, { peak: 0.12, attack: 0.03 });
+    tone(ctx, now + 0.44, 784, 0.32, { peak: 0.12, attack: 0.03 });
+    tone(ctx, now + 0.7, 659, 0.4, { peak: 0.1, attack: 0.04 });
+  },
+  confirm(ctx, now) {
+    tone(ctx, now, 392, 0.4, { peak: 0.13, attack: 0.04 });
+    tone(ctx, now + 0.32, 523, 0.4, { peak: 0.13, attack: 0.04 });
+    tone(ctx, now + 0.64, 659, 0.55, { peak: 0.14, attack: 0.04 });
+  },
+  spark(ctx, now) {
+    tone(ctx, now, 1568, 0.2, { peak: 0.08, attack: 0.01 });
+    tone(ctx, now + 0.22, 1976, 0.22, { peak: 0.07, attack: 0.01 });
+    tone(ctx, now + 0.46, 2349, 0.28, { peak: 0.06, attack: 0.01 });
+    tone(ctx, now + 0.72, 1760, 0.3, { peak: 0.05, attack: 0.02 });
+  },
+  ripple(ctx, now) {
+    [880, 740, 622, 523].forEach((freq, index) => {
+      tone(ctx, now + index * 0.28, freq, 0.4, { peak: 0.12, attack: 0.03 });
+    });
+  },
+  breeze(ctx, now) {
+    tone(ctx, now, 349, 1.6, { peak: 0.08, attack: 0.25 });
+    tone(ctx, now, 440, 1.6, { peak: 0.06, attack: 0.35 });
+  },
+  glow(ctx, now) {
+    tone(ctx, now, 262, 1.8, { peak: 0.08, attack: 0.3 });
+    tone(ctx, now, 330, 1.8, { peak: 0.06, attack: 0.4 });
+    tone(ctx, now + 0.2, 392, 1.6, { peak: 0.05, attack: 0.35 });
+  },
+  pulse(ctx, now) {
+    [0, 0.4, 0.8, 1.2].forEach((at) => {
+      tone(ctx, now + at, 587, 0.32, { peak: 0.12, attack: 0.04 });
+    });
+  },
+  wave(ctx, now) {
+    tone(ctx, now, 330, 1.8, { peak: 0.12, attack: 0.12, endFreq: 660 });
+  },
+  chord(ctx, now) {
+    tone(ctx, now, 349, 1.7, { peak: 0.08, attack: 0.15 });
+    tone(ctx, now, 440, 1.7, { peak: 0.07, attack: 0.18 });
+    tone(ctx, now, 523, 1.7, { peak: 0.06, attack: 0.22 });
+  },
+  melody(ctx, now) {
+    [523, 587, 659, 784, 659].forEach((freq, index) => {
+      tone(ctx, now + index * 0.38, freq, 0.42, { peak: 0.13, attack: 0.03 });
+    });
+  },
+  bells(ctx, now) {
+    tone(ctx, now, 880, 1.15, { peak: 0.12, attack: 0.01 });
+    tone(ctx, now, 1320, 0.8, { peak: 0.04, attack: 0.01 });
+    tone(ctx, now + 0.85, 1175, 1.15, { peak: 0.11, attack: 0.01 });
+    tone(ctx, now + 0.85, 1760, 0.7, { peak: 0.035, attack: 0.01 });
+  },
+  night(ctx, now) {
+    tone(ctx, now, 196, 2, { peak: 0.07, attack: 0.4 });
+    tone(ctx, now + 0.15, 247, 1.85, { peak: 0.05, attack: 0.5 });
+    tone(ctx, now + 0.4, 294, 1.6, { peak: 0.04, attack: 0.45 });
+  },
+};
+
+/**
+ * @param {string} toneId
+ */
+export function playTone(toneId) {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-
     if (ctx.state === "suspended") {
       void ctx.resume();
     }
 
-    const now = ctx.currentTime;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
-    gain.connect(ctx.destination);
-
-    const osc1 = ctx.createOscillator();
-    osc1.type = "sine";
-    osc1.frequency.setValueAtTime(880, now);
-    osc1.connect(gain);
-    osc1.start(now);
-    osc1.stop(now + 0.18);
-
-    const osc2 = ctx.createOscillator();
-    osc2.type = "sine";
-    osc2.frequency.setValueAtTime(1175, now + 0.2);
-    osc2.connect(gain);
-    osc2.start(now + 0.2);
-    osc2.stop(now + 0.42);
+    stopActiveTones();
+    const play = TONE_PLAYERS[toneId] || TONE_PLAYERS.alert;
+    play(ctx, ctx.currentTime);
   } catch {
     // Audio may be blocked; ignore.
   }
+}
+
+/** Previous warning beep. */
+export function playWarningSound() {
+  playTone("alert");
+}
+
+/**
+ * Play the tone saved for an event. Mute skips it. Disabled rows stay silent.
+ * @param {Object} settings
+ * @param {string} eventId
+ * @param {{ muted?: boolean }} [options]
+ */
+export function playConfiguredSound(settings, eventId, options = {}) {
+  if (options.muted) return;
+  const row = settings?.[eventId];
+  if (!row?.enabled) return;
+  playTone(row.tone);
 }

@@ -51,6 +51,7 @@ import { PerimeterCard } from "./components/PerimeterCard";
 import { PerimeterModalContent } from "./components/PerimeterModalContent";
 import { FridgeModalContent } from "./components/FridgeModalContent";
 import { StatusModalContent } from "./components/StatusModalContent";
+import { CamperDoorsStage } from "./components/CamperDoorsStage";
 import { ScenesGroupCard } from "./components/ScenesGroupCard";
 import { ScenesModalContent } from "./components/ScenesModalContent";
 import { AllOffConfirmModal } from "./components/AllOffConfirmModal";
@@ -117,6 +118,15 @@ import { useSystemWarnings } from "./hooks/useSystemWarnings";
 import { useSecurityController } from "./hooks/useSecurityController";
 import { DisplayWakeOverlay } from "./components/DisplayWakeOverlay";
 import { NotificationMuteButton } from "./components/NotificationMuteButton";
+import { SoundsModalContent } from "./components/SoundsModalContent";
+import {
+  loadSoundSettings,
+  saveSoundSettings,
+} from "./constants/soundSettings";
+import {
+  playConfiguredSound,
+  unlockWarningAudio,
+} from "./utils/playWarningSound";
 import { SystemWarningPanel } from "./components/SystemWarningPanel";
 import { HelpDocScreen } from "./components/HelpDocs";
 import { FusePanelScreen } from "./components/FusePanelScreen";
@@ -129,6 +139,8 @@ const DEFAULT_TABLET_PANEL_MODAL = {
   cardData: null,
 };
 const DEFAULT_LIGHTING_DETAIL = { type: "strip", index: 1, name: "Main" };
+const DOOR_IDS = ["driver", "passenger", "sliding", "rear"];
+const DOOR_OPEN_FLASH_MS = 5000;
 
 /** Main strip only — drives Automatic appearance and clears manual override on state change */
 const APPEARANCE_MAIN_STRIP_INDEX = 1;
@@ -260,6 +272,7 @@ function App() {
     zone2Armed,
     perimeterLastMotion,
     doors,
+    doorsLive,
     setZone2Armed,
     simulatePerimeterMotion,
   } = useSecurityController(socket);
@@ -396,6 +409,92 @@ function App() {
   }, [isTabletLandscape]);
 
   const [notificationsMuted, setNotificationsMuted] = useState(false);
+  const [soundSettings, setSoundSettings] = useState(loadSoundSettings);
+  const soundSettingsRef = useRef(soundSettings);
+  const notificationsMutedRef = useRef(notificationsMuted);
+  soundSettingsRef.current = soundSettings;
+  notificationsMutedRef.current = notificationsMuted;
+  const playEventSoundRef = useRef((eventId) => {
+    playConfiguredSound(soundSettingsRef.current, eventId, {
+      muted: notificationsMutedRef.current,
+    });
+  });
+  playEventSoundRef.current = (eventId) => {
+    playConfiguredSound(soundSettingsRef.current, eventId, {
+      muted: notificationsMutedRef.current,
+    });
+  };
+
+  const onWarningSound = useCallback(() => {
+    playConfiguredSound(soundSettingsRef.current, "warnings", { muted: false });
+  }, []);
+
+  const updateSoundSetting = useCallback((eventId, patch) => {
+    setSoundSettings((prev) => {
+      const next = {
+        ...prev,
+        [eventId]: { ...prev[eventId], ...patch },
+      };
+      saveSoundSettings(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => unlockWarningAudio();
+    window.addEventListener("pointerdown", unlock);
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
+
+  const prevDoorsRef = useRef(null);
+  const doorFlashTimerRef = useRef(null);
+  const doorFlashRef = useRef(null);
+  const registerDisplayActivityRef = useRef(() => {});
+  const [doorFlash, setDoorFlash] = useState(false);
+  const dismissDoorFlash = useCallback(() => {
+    if (doorFlashTimerRef.current) {
+      window.clearTimeout(doorFlashTimerRef.current);
+      doorFlashTimerRef.current = null;
+    }
+    setDoorFlash(false);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (doorFlashTimerRef.current) {
+        window.clearTimeout(doorFlashTimerRef.current);
+      }
+    };
+  }, []);
+  useEffect(() => {
+    if (!doorFlash) return undefined;
+    const onPointerDown = (event) => {
+      const root = doorFlashRef.current;
+      if (!root || root.contains(event.target)) return;
+      dismissDoorFlash();
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [doorFlash, dismissDoorFlash]);
+  useEffect(() => {
+    if (!doorsLive) return;
+    const prev = prevDoorsRef.current;
+    prevDoorsRef.current = doors;
+    if (!prev) return;
+    const opened = DOOR_IDS.some((id) => doors[id] && !prev[id]);
+    if (!opened) return;
+    playEventSoundRef.current("doorOpen");
+    registerDisplayActivityRef.current();
+    if (!isTabletLandscape) return;
+    setDoorFlash(true);
+    if (doorFlashTimerRef.current) {
+      window.clearTimeout(doorFlashTimerRef.current);
+    }
+    doorFlashTimerRef.current = window.setTimeout(() => {
+      doorFlashTimerRef.current = null;
+      setDoorFlash(false);
+    }, DOOR_OPEN_FLASH_MS);
+  }, [doors, doorsLive, isTabletLandscape]);
+
   const [holdDisplayForWarning, setHoldDisplayForWarning] = useState(false);
 
   const {
@@ -403,6 +502,7 @@ function App() {
     isFeatureEnabled: isDisplayBacklightFeatureEnabled,
     turnOn: turnDisplayOn,
     turnOff: turnDisplayOff,
+    registerActivity: registerDisplayActivity,
   } = useDisplayBacklight({
     appliances,
     sendApplianceCommand,
@@ -412,6 +512,7 @@ function App() {
     onTurnOff: handleDisplayTurnOff,
     pauseAutoOff: holdDisplayForWarning,
   });
+  registerDisplayActivityRef.current = registerDisplayActivity;
 
   const {
     activeWarning,
@@ -430,6 +531,7 @@ function App() {
     grayWaterLevel,
     grayWaterTemperature,
     batteryLevel,
+    onWarningSound,
   });
 
   useEffect(() => {
@@ -844,10 +946,14 @@ function App() {
           onManualPowerChange={(manualPower) =>
             updateClimateSettings({ manualPower })
           }
-          onStart={(power) =>
-            sendAutotermCommand({ action: "start", power })
-          }
-          onStop={() => sendAutotermCommand({ action: "stop" })}
+          onStart={(power) => {
+            playEventSoundRef.current("switchOn");
+            sendAutotermCommand({ action: "start", power });
+          }}
+          onStop={() => {
+            playEventSoundRef.current("switchOff");
+            sendAutotermCommand({ action: "stop" });
+          }}
           onSetPower={(power) =>
             sendAutotermCommand({ action: "set_power", power })
           }
@@ -1150,10 +1256,19 @@ function App() {
       );
     }
 
+    if (cardType === "sounds") {
+      return (
+        <SoundsModalContent
+          settings={soundSettings}
+          onChange={updateSoundSetting}
+        />
+      );
+    }
+
     if (cardType === "settings") {
       // Settings modal content
       return (
-        <>
+        <div className="settings-panel">
           <div className="settings-row">
             <label className="settings-label">Appearance mode</label>
             <CustomDropdown
@@ -1180,6 +1295,15 @@ function App() {
             </>
           ) : null}
           <div className="settings-divider"></div>
+          <button
+            type="button"
+            className="settings-row settings-sounds-entry"
+            onClick={() => openModal("sounds", "Sounds")}
+          >
+            <span className="settings-label">Sounds</span>
+            <span className="settings-sounds-entry__hint">Open</span>
+          </button>
+          <div className="settings-divider"></div>
           <div className="settings-row">
             <label className="settings-label">Help</label>
             <CustomDropdown
@@ -1196,7 +1320,7 @@ function App() {
               className="settings-dropdown settings-dropdown--help"
             />
           </div>
-        </>
+        </div>
       );
     }
 
@@ -1234,6 +1358,7 @@ function App() {
           climate={climate}
           dampers={dampers}
           onActiveSlideChange={handleStatusSlideChange}
+          rotationPaused={doorFlash}
         />
       );
     }
@@ -1299,6 +1424,7 @@ function App() {
           onPower={() => {
             if (!isModule5Online) return;
             if (boilerMode === "maintain") {
+              playEventSoundRef.current("switchOff");
               sendApplianceCommand({
                 type: "relay",
                 index: APPLIANCE_INDEX.boiler,
@@ -1307,6 +1433,7 @@ function App() {
               return;
             }
             if (boilerMode !== "once" && !acSupply) return;
+            playEventSoundRef.current("switchOn");
             sendApplianceCommand({
               type: "relay",
               index: APPLIANCE_INDEX.boiler,
@@ -1316,6 +1443,7 @@ function App() {
           onOnce={(value) => {
             if (!isModule5Online) return;
             if (boilerMode === "once" && boiler.once === value) {
+              playEventSoundRef.current("switchOff");
               sendApplianceCommand({
                 type: "relay",
                 index: APPLIANCE_INDEX.boiler,
@@ -1325,6 +1453,7 @@ function App() {
             }
             if (!acSupply) return;
             if (boiler.bottom !== null && boiler.bottom >= value) return;
+            playEventSoundRef.current("switchOn");
             sendApplianceCommand({
               type: "boiler",
               action: "once",
@@ -1421,11 +1550,13 @@ function App() {
       return;
     }
 
+    const turningOff = ledStrips[index]?.state === "ON";
     sendLEDCommand({
       type: "strip",
       index: index,
-      action: ledStrips[index]?.state === "ON" ? "off" : "on",
+      action: turningOff ? "off" : "on",
     });
+    playEventSoundRef.current(turningOff ? "switchOff" : "switchOn");
   };
 
   const handleBathroomModeCycle = () => {
@@ -1439,10 +1570,12 @@ function App() {
     // Cycle: OFF -> AUTO -> ON -> OFF (MQTT uses lowercase; UI state stays uppercase)
     if (currentMode === "OFF") {
       nextMode = "auto";
+      playEventSoundRef.current("switchOn");
     } else if (currentMode === "AUTO") {
       nextMode = "on";
     } else {
       nextMode = "off";
+      playEventSoundRef.current("switchOff");
     }
 
     sendLEDCommand({
@@ -1459,10 +1592,12 @@ function App() {
       return;
     }
 
+    const turningOff = relays[0]?.state === "ON";
     sendLEDCommand({
       type: "relay",
       action: "toggle",
     });
+    playEventSoundRef.current(turningOff ? "switchOff" : "switchOn");
   };
 
   /** Long-press Light group: all off when lit; all on @ 50% neutral when everything is off. */
@@ -1475,6 +1610,7 @@ function App() {
         relays,
       );
       if (stripIndices.length === 0 && !toggleAmbient) return;
+      playEventSoundRef.current("switchOff");
       for (const index of stripIndices) {
         sendLEDCommand({ type: "strip", index, action: "off" });
       }
@@ -1484,6 +1620,7 @@ function App() {
       return;
     }
 
+    playEventSoundRef.current("switchOn");
     applyLightingMasterOn({ sendLEDCommand });
   };
 
@@ -1493,11 +1630,20 @@ function App() {
       return;
     }
 
-    for (const command of getApplianceToggleCommands(
+    const commands = getApplianceToggleCommands(
       appliances,
       index,
       isAcChargerLive
-    )) {
+    );
+    if (commands.length === 0) return;
+
+    const turningOff = commands.some((command) => {
+      if (command.action === "off") return true;
+      if (command.action === "on") return false;
+      return appliances[command.index]?.state === "ON";
+    });
+    playEventSoundRef.current(turningOff ? "switchOff" : "switchOn");
+    for (const command of commands) {
       sendApplianceCommand(command);
     }
   };
@@ -1533,6 +1679,7 @@ function App() {
 
   const handleSceneSelect = useCallback(
     (sceneId) => {
+      playEventSoundRef.current("switchOn");
       applyScene(sceneId, {
         sendLEDCommand,
         sendApplianceCommand,
@@ -1570,16 +1717,19 @@ function App() {
 
   const handleApplyDrive = useCallback((options) => {
     beginScene("Drive");
+    playEventSoundRef.current("switchOn");
     applyDriveScene(driveSceneContextRef.current, options);
   }, [socket]);
 
   const handleApplyNormal = useCallback((options) => {
     beginScene("Normal");
+    playEventSoundRef.current("switchOn");
     applyNormalScene(driveSceneContextRef.current, options);
   }, [socket]);
 
   const handleApplyFilm = useCallback((options) => {
     beginScene("Cinema");
+    playEventSoundRef.current("switchOn");
     applyFilmScene(driveSceneContextRef.current, options);
   }, [socket]);
 
@@ -1590,6 +1740,7 @@ function App() {
   const handleApplySleep = useCallback((options) => {
     const delaySec = Number(options?.offDelaySeconds) || 120;
     beginScene("Sleep", delaySec * 1000 + 5000);
+    playEventSoundRef.current("switchOn");
     if (sleepSceneCleanupRef.current) {
       sleepSceneCleanupRef.current();
       sleepSceneCleanupRef.current = null;
@@ -1607,11 +1758,13 @@ function App() {
 
   const handleApplyCooking = useCallback((options) => {
     beginScene("Cooking");
+    playEventSoundRef.current("switchOn");
     applyCookingScene(driveSceneContextRef.current, options);
   }, [socket]);
 
   const handleApplyAllOff = useCallback((options) => {
     beginScene("All Off");
+    playEventSoundRef.current("switchOn");
     applyAllOffScene(driveSceneContextRef.current, options);
   }, [socket]);
 
@@ -1656,6 +1809,7 @@ function App() {
     // TEMP_CONTROL -> off (disable)
     const action = currentMode === "OFF" ? "on" : "off";
     console.log(`🔥 Sending action: ${action}`);
+    playEventSoundRef.current(action === "off" ? "switchOff" : "switchOn");
 
     // Send command - state will update when module publishes status
     sendFloorHeatingCommand({
@@ -1670,6 +1824,7 @@ function App() {
     if (!isModule3Online) return;
     const { indicesToOff } = getRadiantMasterOffPlan(circles);
     if (indicesToOff.length === 0) return;
+    playEventSoundRef.current("switchOff");
     for (const index of indicesToOff) {
       sendFloorHeatingCommand({ type: "circle", index, action: "off" });
     }
@@ -2049,6 +2204,7 @@ function App() {
                   climate.enabled &&
                   (climate.mode === "eco" || climate.mode === "comfort");
                 if (isOn || isStandby) {
+                  playEventSoundRef.current("switchOff");
                   sendAutotermCommand({ action: "stop" });
                 }
               }}
@@ -2162,6 +2318,7 @@ function App() {
               }}
               onLongPress={() => {
                 if (!isModule5Online || !isBoilerOn(appliances)) return;
+                playEventSoundRef.current("switchOff");
                 sendApplianceCommand({
                   type: "relay",
                   index: APPLIANCE_INDEX.boiler,
@@ -2326,7 +2483,10 @@ function App() {
           </div>
           <div className="tablet-split__right panel-surface">
             <div className="tablet-split__right-header">
-              {!activeWarning && panelModal && tabletPanelTitle ? (
+              {!doorFlash &&
+              !activeWarning &&
+              panelModal &&
+              tabletPanelTitle ? (
                 <h2 className="tablet-panel-context-title">
                   {tabletPanelTitle}
                 </h2>
@@ -2344,24 +2504,47 @@ function App() {
               </div>
             </div>
             <div className="tablet-split__panel-wrap">
-              {activeWarning ? (
-                <EmbeddedModalPanel title="" isNested={false}>
-                  <SystemWarningPanel
-                    title={activeWarning.title}
-                    message={activeWarning.message}
-                    onOk={acknowledgeWarning}
-                  />
-                </EmbeddedModalPanel>
-              ) : (
-                panelModal && (
-                  <EmbeddedModalPanel
-                    title={tabletPanelTitle}
-                    isNested={modalStack.indexOf(panelModal) > 0}
-                    onBack={closeModal}
-                  >
-                    {renderModalContent(panelModal)}
+              <div
+                className={`tablet-split__panel-layer${
+                  doorFlash ? " tablet-split__panel-layer--hidden" : ""
+                }`}
+                aria-hidden={doorFlash || undefined}
+              >
+                {activeWarning ? (
+                  <EmbeddedModalPanel title="" isNested={false}>
+                    <SystemWarningPanel
+                      title={activeWarning.title}
+                      message={activeWarning.message}
+                      onOk={acknowledgeWarning}
+                    />
                   </EmbeddedModalPanel>
-                )
+                ) : (
+                  panelModal && (
+                    <EmbeddedModalPanel
+                      title={tabletPanelTitle}
+                      isNested={modalStack.indexOf(panelModal) > 0}
+                      onBack={closeModal}
+                    >
+                      {renderModalContent(panelModal)}
+                    </EmbeddedModalPanel>
+                  )
+                )}
+              </div>
+              {doorFlash && (
+                <div
+                  ref={doorFlashRef}
+                  className="tablet-split__panel-layer tablet-split__door-flash"
+                >
+                  <EmbeddedModalPanel title="" isNested={false}>
+                    <div className="status-modal__doors">
+                      <CamperDoorsStage
+                        doors={doors}
+                        stageClassName="status-modal__doors-stage"
+                        vanLayerClassName="status-modal__doors-van-layer"
+                      />
+                    </div>
+                  </EmbeddedModalPanel>
+                </div>
               )}
             </div>
           </div>

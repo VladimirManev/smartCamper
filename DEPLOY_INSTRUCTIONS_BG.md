@@ -187,5 +187,6 @@ ssh vmanev@192.168.4.1 "sudo journalctl -u smartcamper-backend -n 50"
 - Скриптът качва само променените файлове (rsync)
 - `node_modules` не се качват
 - `dist` се качва само при `--offline-pi`
+- `backend/data/*.db` и `climate-settings.json` не се пипат — историята и заданието на парното остават на Pi
 - Backend service се рестартира автоматично след промени
 - Ако има проблеми, виж секцията "Отстраняване на проблеми" по-горе

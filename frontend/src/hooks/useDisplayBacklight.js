@@ -126,6 +126,18 @@ export function useDisplayBacklight({
     pauseAutoOff,
   ]);
 
+  /** Wake the backlight if it is off, then restart the auto-off countdown. */
+  const registerActivity = useCallback(() => {
+    if (!isFeatureEnabled) {
+      return;
+    }
+    if (!isBacklightOn) {
+      turnOn();
+      return;
+    }
+    startAutoOffTimer();
+  }, [isBacklightOn, isFeatureEnabled, startAutoOffTimer, turnOn]);
+
   useEffect(() => {
     if (!isTabletLandscape || !isModuleOnline || !isBacklightOn || pauseAutoOff) {
       clearAutoOffTimer();
@@ -171,5 +183,6 @@ export function useDisplayBacklight({
     isFeatureEnabled,
     turnOn,
     turnOff,
+    registerActivity,
   };
 }
