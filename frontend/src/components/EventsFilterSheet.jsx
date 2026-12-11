@@ -48,9 +48,26 @@ function centeredValue(scroller) {
   return best ? best.getAttribute("data-value") : null;
 }
 
+function alignScroller(scroller, value) {
+  const item = [...scroller.querySelectorAll("[data-value]")].find(
+    (entry) => entry.getAttribute("data-value") === String(value)
+  );
+  if (!item) return;
+  scroller.scrollTop = item.offsetTop - (scroller.clientHeight - item.offsetHeight) / 2;
+}
+
 function DrumColumn({ items, value, columnRef }) {
+  const dragRef = useRef(null);
+
   useEffect(() => {
-    const key = String(value);
+    const scroller = columnRef.current;
+    if (!scroller) return;
+    const block = (event) => event.preventDefault();
+    scroller.addEventListener("touchmove", block, { passive: false });
+    return () => scroller.removeEventListener("touchmove", block);
+  }, [columnRef]);
+
+  useEffect(() => {
     let frame = 0;
     let tries = 0;
     const align = () => {
@@ -60,20 +77,70 @@ function DrumColumn({ items, value, columnRef }) {
         frame = requestAnimationFrame(align);
         return;
       }
-      const item = [...scroller.querySelectorAll("[data-value]")].find(
-        (entry) => entry.getAttribute("data-value") === key
-      );
-      if (!item) return;
-      scroller.scrollTop = item.offsetTop - (scroller.clientHeight - item.offsetHeight) / 2;
+      alignScroller(scroller, value);
     };
     align();
     return () => cancelAnimationFrame(frame);
   }, [columnRef, value]);
 
+  function onPointerDown(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const scroller = columnRef.current;
+    if (!scroller) return;
+    try {
+      scroller.setPointerCapture(event.pointerId);
+    } catch (_) {
+      // A pointer the browser does not track can still drag while it stays on the column.
+    }
+    scroller.classList.add("events-filter__drum-scroll--drag");
+    dragRef.current = {
+      id: event.pointerId,
+      y: event.clientY,
+      top: scroller.scrollTop,
+      moved: false,
+      target: event.target,
+    };
+  }
+
+  function onPointerMove(event) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const scroller = columnRef.current;
+    if (!scroller) return;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dy) > 6) drag.moved = true;
+    scroller.scrollTop = drag.top - dy;
+  }
+
+  function onPointerUp(event) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    dragRef.current = null;
+    const scroller = columnRef.current;
+    if (!scroller) return;
+    scroller.classList.remove("events-filter__drum-scroll--drag");
+    if (!drag.moved) {
+      const item = drag.target?.closest?.("[data-value]");
+      if (item && scroller.contains(item)) {
+        alignScroller(scroller, item.getAttribute("data-value"));
+        return;
+      }
+    }
+    const picked = centeredValue(scroller);
+    if (picked != null) alignScroller(scroller, picked);
+  }
+
   return (
     <div className="events-filter__drum-window">
       <div className="events-filter__drum-band" aria-hidden />
-      <div className="events-filter__drum-scroll" ref={columnRef}>
+      <div
+        className="events-filter__drum-scroll"
+        ref={columnRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
         {items.map((item) => (
           <div key={item.value} className="events-filter__drum-item" data-value={item.value}>
             {item.label}
@@ -163,7 +230,7 @@ export function EventsFilterSheet({ initial, onClose }) {
   }
 
   return (
-    <div className="events-filter">
+    <div className={`events-filter${picker ? " events-filter--picking" : ""}`}>
       <div className="events-filter__range">
         <PeriodRow
           date={draft.fromDate}

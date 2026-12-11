@@ -40,16 +40,18 @@ export const EMPTY_EVENT_FILTER = {
   toMinute: "",
 };
 
-/** Today, from 00:00 through 23:59. */
+/** Last 3 calendar days: 00:00 on the first day through 23:59 today. */
 export function defaultEventFilter(now = new Date()) {
-  const date = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(end);
+  start.setDate(start.getDate() - 2);
   return {
     what: [],
     from: [],
-    fromDate: date,
+    fromDate: dateValue(start),
     fromHour: "0",
     fromMinute: "0",
-    toDate: date,
+    toDate: dateValue(end),
     toHour: "23",
     toMinute: "59",
   };
@@ -61,12 +63,16 @@ function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
+function dateValue(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
 /** Dates still inside the 30-day log, newest first. */
 export function eventFilterDates(now = new Date()) {
   const days = [];
   for (let ago = 0; ago <= 30; ago += 1) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
-    const value = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    const value = dateValue(date);
     days.push({ value, label: `${date.getDate()} ${MONTHS[date.getMonth()]}` });
   }
   return days;

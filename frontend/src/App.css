@@ -1949,6 +1949,10 @@ body {
   background: var(--color-bg-primary, #12141a);
 }
 
+.events-filter--picking {
+  overflow: hidden;
+}
+
 .events-filter__range {
   display: flex;
   align-items: center;
@@ -2053,6 +2057,8 @@ body {
   min-width: 0;
   min-height: 0;
   height: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
 }
 
 .events-filter__drum-band {
@@ -2074,8 +2080,12 @@ body {
   scroll-snap-type: y mandatory;
   box-sizing: border-box;
   scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
+.events-filter__drum-scroll--drag {
+  scroll-snap-type: none;
 }
 
 .events-filter__drum-scroll::before,
