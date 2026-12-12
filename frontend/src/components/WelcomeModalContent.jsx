@@ -68,7 +68,7 @@ export function WelcomeModalContent({ settings, onChange, onPreview }) {
                 type="button"
                 className={`welcome-settings__picture${
                   selected ? " welcome-settings__picture--selected" : ""
-                }`}
+                }${image.layout === "logo" ? " welcome-settings__picture--logo" : ""}`}
                 aria-pressed={selected}
                 onClick={() => onChange({ imageId: image.id })}
               >

@@ -5313,6 +5313,39 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   pointer-events: none;
 }
 
+.welcome-overlay--logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-overlay--logo .welcome-overlay__logo {
+  width: auto;
+  height: 66.666vh;
+  max-width: 90vw;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+
+.welcome-overlay--logo.welcome-overlay--fade-in .welcome-overlay__logo,
+.welcome-overlay--logo.welcome-overlay--hold .welcome-overlay__logo,
+.welcome-overlay--logo.welcome-overlay--fade-out .welcome-overlay__logo {
+  opacity: 1;
+}
+
+.welcome-overlay--logo.welcome-overlay--hold .welcome-overlay__logo {
+  transition: none;
+}
+
+.welcome-overlay--logo.welcome-overlay--fade-out {
+  transition: opacity 2s ease;
+}
+
+.welcome-settings__picture--logo img {
+  object-fit: contain;
+}
+
 @media screen and (max-width: 768px) {
   .settings-sounds-entry__hint {
     min-height: 2.2rem;

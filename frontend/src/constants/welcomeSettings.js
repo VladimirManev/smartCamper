@@ -2,7 +2,7 @@
 
 import ducatoLogo from "../assets/ducato_logo.png";
 import ducatoLogoLight from "../assets/ducato_logo_light.jpeg";
-import dayImage from "../assets/van-hero-day.png";
+import fiatLogo from "../assets/fiat_logo.jpg";
 
 export const WELCOME_SETTINGS_STORAGE_KEY = "smartcamper_welcome_settings";
 export const WELCOME_LAST_TOUCH_KEY = "smartcamper_welcome_last_touch";
@@ -24,7 +24,11 @@ export const WELCOME_TONE_OPTIONS = [
   { value: "dusk", label: "Dusk" },
 ];
 
-/** Optional `lightSrc` enables fade-in → headlights → fade-out on the tablet overlay. */
+/**
+ * Welcome pictures.
+ * - `lightSrc`: Ducato headlights sequence
+ * - `layout: "logo"`: centered logo on black (fade in → hold → fade out)
+ */
 export const WELCOME_IMAGES = [
   {
     id: "ducato",
@@ -32,7 +36,12 @@ export const WELCOME_IMAGES = [
     src: ducatoLogo,
     lightSrc: ducatoLogoLight,
   },
-  { id: "day", label: "Day", src: dayImage },
+  {
+    id: "fiat",
+    label: "Fiat",
+    src: fiatLogo,
+    layout: "logo",
+  },
 ];
 
 const TONE_IDS = new Set(WELCOME_TONE_OPTIONS.map((option) => option.value));

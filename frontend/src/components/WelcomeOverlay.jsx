@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 
-/** Fallback auto-dismiss when there is no headlights sequence. */
-const WELCOME_PLAIN_MS = 10000;
-/** Dark logo fades in from black. */
-const FADE_IN_MS = 2000;
+/** Dark logo fades in from black (Ducato sequence). */
+const DUCATO_FADE_IN_MS = 2000;
 /** Final dark hold after the blink. */
-const FINAL_DARK_MS = 2000;
-/** Whole overlay fades out to reveal the main menu. */
-const FADE_OUT_MS = 1000;
+const DUCATO_FINAL_DARK_MS = 2000;
+/** Whole overlay fades out to reveal the main menu (Ducato). */
+const DUCATO_FADE_OUT_MS = 1000;
+
+/** Centered logo fade-in. */
+const LOGO_FADE_IN_MS = 2000;
+/** Centered logo hold at full opacity. */
+const LOGO_HOLD_MS = 3000;
+/** Centered logo fade out to the main menu. */
+const LOGO_FADE_OUT_MS = 2000;
 
 /**
  * Blink steps after fade-in: phase + duration in ms.
@@ -24,16 +29,22 @@ const BLINK_STEPS = [
 ];
 
 const BLINK_TOTAL_MS = BLINK_STEPS.reduce((sum, step) => sum + step.ms, 0);
-const FINAL_DARK_AT_MS = FADE_IN_MS + BLINK_TOTAL_MS;
-const FADE_OUT_AT_MS = FINAL_DARK_AT_MS + FINAL_DARK_MS;
-const WELCOME_ANIMATED_MS = FADE_OUT_AT_MS + FADE_OUT_MS;
+const DUCATO_FINAL_DARK_AT_MS = DUCATO_FADE_IN_MS + BLINK_TOTAL_MS;
+const DUCATO_FADE_OUT_AT_MS = DUCATO_FINAL_DARK_AT_MS + DUCATO_FINAL_DARK_MS;
+const DUCATO_TOTAL_MS = DUCATO_FADE_OUT_AT_MS + DUCATO_FADE_OUT_MS;
+
+const LOGO_HOLD_AT_MS = LOGO_FADE_IN_MS;
+const LOGO_FADE_OUT_AT_MS = LOGO_HOLD_AT_MS + LOGO_HOLD_MS;
+const LOGO_TOTAL_MS = LOGO_FADE_OUT_AT_MS + LOGO_FADE_OUT_MS;
 
 /**
  * Full-screen arrival picture. A tap dismisses it, otherwise it hides on its own.
- * When `lightSrc` is set: fade in dark → blink → dark hold → fade out to the menu.
+ *
+ * - `lightSrc`: Ducato fade → blink → fade out to menu
+ * - `layout: "logo"`: centered logo fade in → hold → fade out to menu
  *
  * @param {Object} props
- * @param {{ src: string, lightSrc?: string }} props.image
+ * @param {{ src: string, lightSrc?: string, layout?: "cover" | "logo" }} props.image
  * @param {() => void} props.onDismiss
  */
 export function WelcomeOverlay({ image, onDismiss }) {
@@ -41,41 +52,48 @@ export function WelcomeOverlay({ image, onDismiss }) {
   onDismissRef.current = onDismiss;
 
   const hasLights = Boolean(image.lightSrc);
-  /** @type {"start" | "fade-in" | "blink-dark" | "blink-light" | "fade-out" | "visible"} */
-  const [phase, setPhase] = useState(hasLights ? "start" : "visible");
+  /** @type {"start" | "fade-in" | "hold" | "blink-dark" | "blink-light" | "fade-out"} */
+  const [phase, setPhase] = useState("start");
 
   useEffect(() => {
-    if (!hasLights) {
-      const timer = window.setTimeout(() => onDismissRef.current(), WELCOME_PLAIN_MS);
-      return () => window.clearTimeout(timer);
+    const timers = [window.setTimeout(() => setPhase("fade-in"), 30)];
+
+    if (hasLights) {
+      let at = DUCATO_FADE_IN_MS;
+      for (const step of BLINK_STEPS) {
+        timers.push(window.setTimeout(() => setPhase(step.phase), at));
+        at += step.ms;
+      }
+      timers.push(window.setTimeout(() => setPhase("blink-dark"), DUCATO_FINAL_DARK_AT_MS));
+      timers.push(window.setTimeout(() => setPhase("fade-out"), DUCATO_FADE_OUT_AT_MS));
+      timers.push(window.setTimeout(() => onDismissRef.current(), DUCATO_TOTAL_MS));
+    } else {
+      timers.push(window.setTimeout(() => setPhase("hold"), LOGO_HOLD_AT_MS));
+      timers.push(window.setTimeout(() => setPhase("fade-out"), LOGO_FADE_OUT_AT_MS));
+      timers.push(window.setTimeout(() => onDismissRef.current(), LOGO_TOTAL_MS));
     }
-
-    const timers = [
-      window.setTimeout(() => setPhase("fade-in"), 30),
-    ];
-
-    let at = FADE_IN_MS;
-    for (const step of BLINK_STEPS) {
-      timers.push(window.setTimeout(() => setPhase(step.phase), at));
-      at += step.ms;
-    }
-
-    timers.push(window.setTimeout(() => setPhase("blink-dark"), FINAL_DARK_AT_MS));
-    timers.push(window.setTimeout(() => setPhase("fade-out"), FADE_OUT_AT_MS));
-    timers.push(window.setTimeout(() => onDismissRef.current(), WELCOME_ANIMATED_MS));
 
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [hasLights]);
 
-  if (!hasLights) {
+  if (hasLights) {
     return (
       <button
         type="button"
-        className="welcome-overlay"
+        className={`welcome-overlay welcome-overlay--animated welcome-overlay--${phase}`}
         aria-label="Dismiss welcome"
         onClick={onDismiss}
       >
-        <img src={image.src} alt="" />
+        <img
+          className="welcome-overlay__layer welcome-overlay__layer--dark"
+          src={image.src}
+          alt=""
+        />
+        <img
+          className="welcome-overlay__layer welcome-overlay__layer--light"
+          src={image.lightSrc}
+          alt=""
+        />
       </button>
     );
   }
@@ -83,18 +101,13 @@ export function WelcomeOverlay({ image, onDismiss }) {
   return (
     <button
       type="button"
-      className={`welcome-overlay welcome-overlay--animated welcome-overlay--${phase}`}
+      className={`welcome-overlay welcome-overlay--animated welcome-overlay--logo welcome-overlay--${phase}`}
       aria-label="Dismiss welcome"
       onClick={onDismiss}
     >
       <img
-        className="welcome-overlay__layer welcome-overlay__layer--dark"
+        className="welcome-overlay__logo"
         src={image.src}
-        alt=""
-      />
-      <img
-        className="welcome-overlay__layer welcome-overlay__layer--light"
-        src={image.lightSrc}
         alt=""
       />
     </button>
