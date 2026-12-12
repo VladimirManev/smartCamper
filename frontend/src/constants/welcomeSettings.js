@@ -2,7 +2,7 @@
 
 import ducatoLogo from "../assets/ducato_logo.png";
 import ducatoLogoLight from "../assets/ducato_logo_light.jpeg";
-import fiatLogo from "../assets/fiat_logo.jpg";
+import fiatLogo from "../assets/fiat_logo.png";
 
 export const WELCOME_SETTINGS_STORAGE_KEY = "smartcamper_welcome_settings";
 export const WELCOME_LAST_TOUCH_KEY = "smartcamper_welcome_last_touch";
