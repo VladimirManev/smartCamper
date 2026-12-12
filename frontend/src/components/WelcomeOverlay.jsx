@@ -4,22 +4,23 @@ import { useEffect, useRef, useState } from "react";
 const WELCOME_PLAIN_MS = 10000;
 /** Dark logo fades in from black. */
 const FADE_IN_MS = 4000;
-/** Hold with headlights on before the blink (includes +2 s vs the earlier cut). */
-const HOLD_AFTER_LIGHTS_MS = 6500;
-/** One dark↔light swap during the headlight blitz. */
-const BLINK_MS = 280;
-/** How many image swaps in the blitz. */
-const BLINK_COUNT = 3;
-/** Final fade to black before dismiss. */
-const FADE_OUT_MS = 1000;
+/** Stay on dark after fade-in. */
+const DARK_HOLD_MS = 2000;
+/** Each light/dark step in the blink. */
+const BLINK_STEP_MS = 200;
+/** Final dark hold after the blink. */
+const FINAL_DARK_MS = 3000;
 
-const BLINK_START_MS = FADE_IN_MS + HOLD_AFTER_LIGHTS_MS;
-const FADE_OUT_AT_MS = BLINK_START_MS + BLINK_COUNT * BLINK_MS;
-const WELCOME_ANIMATED_MS = FADE_OUT_AT_MS + FADE_OUT_MS;
+/** Blink after fade-in + dark hold: L, D, L, D, L, then final dark. */
+const BLINK_STEPS = ["blink-light", "blink-dark", "blink-light", "blink-dark", "blink-light"];
+
+const BLINK_START_MS = FADE_IN_MS + DARK_HOLD_MS;
+const FINAL_DARK_AT_MS = BLINK_START_MS + BLINK_STEPS.length * BLINK_STEP_MS;
+const WELCOME_ANIMATED_MS = FINAL_DARK_AT_MS + FINAL_DARK_MS;
 
 /**
  * Full-screen arrival picture. A tap dismisses it, otherwise it hides on its own.
- * When `lightSrc` is set: fade in → headlights → 3 blinks → quick fade to black.
+ * When `lightSrc` is set: fade in dark → hold → blink L/D/L/D/L → hold dark → dismiss.
  *
  * @param {Object} props
  * @param {{ src: string, lightSrc?: string }} props.image
@@ -30,7 +31,7 @@ export function WelcomeOverlay({ image, onDismiss }) {
   onDismissRef.current = onDismiss;
 
   const hasLights = Boolean(image.lightSrc);
-  /** @type {"start" | "fade-in" | "lights" | "blink-dark" | "blink-light" | "fade-out" | "visible"} */
+  /** @type {"start" | "fade-in" | "dark-hold" | "blink-dark" | "blink-light" | "visible"} */
   const [phase, setPhase] = useState(hasLights ? "start" : "visible");
 
   useEffect(() => {
@@ -41,17 +42,19 @@ export function WelcomeOverlay({ image, onDismiss }) {
 
     const timers = [
       window.setTimeout(() => setPhase("fade-in"), 30),
-      window.setTimeout(() => setPhase("lights"), FADE_IN_MS),
+      window.setTimeout(() => setPhase("dark-hold"), FADE_IN_MS),
     ];
 
-    for (let i = 0; i < BLINK_COUNT; i += 1) {
-      const blinkPhase = i % 2 === 0 ? "blink-dark" : "blink-light";
+    BLINK_STEPS.forEach((blinkPhase, index) => {
       timers.push(
-        window.setTimeout(() => setPhase(blinkPhase), BLINK_START_MS + i * BLINK_MS),
+        window.setTimeout(
+          () => setPhase(blinkPhase),
+          BLINK_START_MS + index * BLINK_STEP_MS,
+        ),
       );
-    }
+    });
 
-    timers.push(window.setTimeout(() => setPhase("fade-out"), FADE_OUT_AT_MS));
+    timers.push(window.setTimeout(() => setPhase("blink-dark"), FINAL_DARK_AT_MS));
     timers.push(window.setTimeout(() => onDismissRef.current(), WELCOME_ANIMATED_MS));
 
     return () => timers.forEach((id) => window.clearTimeout(id));

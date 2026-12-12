@@ -5284,12 +5284,11 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
 }
 
 .welcome-overlay__layer--light {
-  transition: opacity 0.5s ease;
+  transition: none;
 }
 
 .welcome-overlay--fade-in .welcome-overlay__layer--dark,
-.welcome-overlay--lights .welcome-overlay__layer--dark,
-.welcome-overlay--lights .welcome-overlay__layer--light,
+.welcome-overlay--dark-hold .welcome-overlay__layer--dark,
 .welcome-overlay--blink-light .welcome-overlay__layer--dark,
 .welcome-overlay--blink-light .welcome-overlay__layer--light,
 .welcome-overlay--blink-dark .welcome-overlay__layer--dark {
@@ -5300,15 +5299,13 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   opacity: 0;
 }
 
-.welcome-overlay--blink-dark .welcome-overlay__layer,
-.welcome-overlay--blink-light .welcome-overlay__layer {
-  transition: opacity 0.12s ease;
+.welcome-overlay--dark-hold .welcome-overlay__layer--dark {
+  transition: none;
 }
 
-.welcome-overlay--fade-out .welcome-overlay__layer--dark,
-.welcome-overlay--fade-out .welcome-overlay__layer--light {
-  opacity: 0;
-  transition: opacity 1s ease;
+.welcome-overlay--blink-dark .welcome-overlay__layer,
+.welcome-overlay--blink-light .welcome-overlay__layer {
+  transition: none;
 }
 
 @media screen and (max-width: 768px) {
