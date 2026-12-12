@@ -5324,8 +5324,6 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   height: 66.666vh;
   max-width: 90vw;
   object-fit: contain;
-  /* Crop fringe at the PNG edges into the black overlay. */
-  clip-path: inset(5px);
   opacity: 0;
   transition: opacity 2s ease;
 }
