@@ -1,9 +1,18 @@
 /**
- * Short UI tones via Web Audio API (no asset files).
- * Tone choice lives in Settings → Sounds.
+ * Short UI tones via Web Audio API, plus a few sample WAV files.
+ * Tone choice lives in Settings → Sounds / Welcome.
  */
 
+import epicSoundUrl from "../assets/sounds/epic_sound.wav";
+
+/** Sample-based tones (Welcome etc.). */
+const SAMPLE_URLS = {
+  epic: epicSoundUrl,
+};
+
 let sharedCtx = null;
+/** @type {HTMLAudioElement | null} */
+let activeSample = null;
 
 function getAudioContext() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -26,7 +35,19 @@ export function unlockWarningAudio() {
 /** @type {OscillatorNode[]} */
 let activeOscs = [];
 
+function stopActiveSamples() {
+  if (!activeSample) return;
+  try {
+    activeSample.pause();
+    activeSample.currentTime = 0;
+  } catch {
+    // Already stopped.
+  }
+  activeSample = null;
+}
+
 function stopActiveTones() {
+  stopActiveSamples();
   const ending = activeOscs;
   activeOscs = [];
   for (const osc of ending) {
@@ -36,6 +57,19 @@ function stopActiveTones() {
       // Already stopped.
     }
   }
+}
+
+/** @param {string} url */
+function playSample(url) {
+  stopActiveTones();
+  const audio = new Audio(url);
+  activeSample = audio;
+  audio.onended = () => {
+    if (activeSample === audio) activeSample = null;
+  };
+  void audio.play().catch(() => {
+    // Audio may be blocked; ignore.
+  });
 }
 
 /**
@@ -238,6 +272,13 @@ const TONE_PLAYERS = {
  */
 export function playTone(toneId) {
   try {
+    const sampleUrl = SAMPLE_URLS[toneId];
+    if (sampleUrl) {
+      unlockWarningAudio();
+      playSample(sampleUrl);
+      return;
+    }
+
     const ctx = getAudioContext();
     if (!ctx) return;
     if (ctx.state === "suspended") {

@@ -22,6 +22,7 @@ export const WELCOME_TONE_OPTIONS = [
   { value: "lantern", label: "Lantern" },
   { value: "home", label: "Home" },
   { value: "dusk", label: "Dusk" },
+  { value: "epic", label: "Epic" },
 ];
 
 /**
