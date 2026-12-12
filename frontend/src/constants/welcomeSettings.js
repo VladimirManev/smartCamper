@@ -17,12 +17,13 @@ export const WELCOME_IDLE_OPTIONS = [
 ];
 
 export const WELCOME_TONE_OPTIONS = [
+  { value: "epic", label: "Epic" },
+  { value: "introTransition", label: "Intro transition" },
   { value: "arrival", label: "Arrival" },
   { value: "harbor", label: "Harbor" },
   { value: "lantern", label: "Lantern" },
   { value: "home", label: "Home" },
   { value: "dusk", label: "Dusk" },
-  { value: "epic", label: "Epic" },
 ];
 
 /**

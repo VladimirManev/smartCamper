@@ -1,13 +1,19 @@
 /**
- * Short UI tones via Web Audio API, plus a few sample WAV files.
+ * Short UI tones via Web Audio API, plus sample WAV files.
  * Tone choice lives in Settings → Sounds / Welcome.
  */
 
-import epicSoundUrl from "../assets/sounds/epic_sound.wav";
+import alertBellsUrl from "../assets/sounds/alert-bells.wav";
+import upliftingFluteUrl from "../assets/sounds/uplifting-flute.wav";
+import epicSoundUrl from "../assets/welcome/epic_sound.wav";
+import introTransitionUrl from "../assets/welcome/intro-transition.wav";
 
-/** Sample-based tones (Welcome etc.). */
+/** Sample-based tones from assets/sounds and assets/welcome. */
 const SAMPLE_URLS = {
+  alertBells: alertBellsUrl,
+  upliftingFlute: upliftingFluteUrl,
   epic: epicSoundUrl,
+  introTransition: introTransitionUrl,
 };
 
 let sharedCtx = null;

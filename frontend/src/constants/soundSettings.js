@@ -10,6 +10,8 @@ export const SOUND_EVENTS = [
 ];
 
 export const TONE_OPTIONS = [
+  { value: "alertBells", label: "Alert bells" },
+  { value: "upliftingFlute", label: "Uplifting flute" },
   { value: "alert", label: "Alert" },
   { value: "chime", label: "Chime" },
   { value: "rise", label: "Rise" },
