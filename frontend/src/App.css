@@ -5323,7 +5323,10 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   width: auto;
   height: 66.666vh;
   max-width: 90vw;
+  aspect-ratio: 1 / 1;
   object-fit: contain;
+  /* Hide the square bitmap edge; logo is circular. */
+  clip-path: circle(50%);
   opacity: 0;
   transition: opacity 2s ease;
 }
