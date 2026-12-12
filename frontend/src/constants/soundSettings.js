@@ -1,4 +1,4 @@
-/** Per-event sounds. One tone for every system warning. */
+/** Per-event sounds. One tone for every system warning. Shared master volume. */
 
 export const SOUND_SETTINGS_STORAGE_KEY = "smartcamper_sound_settings";
 
@@ -53,12 +53,23 @@ const LEGACY_DEFAULT_TONES = {
   switchOff: "fall",
 };
 
+/** Master volume 0–100 for all tones (Sounds + Welcome). */
+export const DEFAULT_SOUND_VOLUME = 80;
+
 export const DEFAULT_SOUND_SETTINGS = {
+  volume: DEFAULT_SOUND_VOLUME,
   warnings: { enabled: true, tone: "melody" },
   doorOpen: { enabled: true, tone: "spark" },
   switchOn: { enabled: true, tone: "chord" },
   switchOff: { enabled: true, tone: "glow" },
 };
+
+/** @param {unknown} raw */
+export function normalizeVolume(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return DEFAULT_SOUND_VOLUME;
+  return Math.min(100, Math.max(0, Math.round(n)));
+}
 
 function normalizeRow(raw, fallback) {
   const tone = TONE_IDS.has(raw?.tone) ? raw.tone : fallback.tone;
@@ -76,7 +87,9 @@ export function loadSoundSettings() {
     const stored = JSON.parse(
       window.localStorage.getItem(SOUND_SETTINGS_STORAGE_KEY) || "null",
     );
-    const next = {};
+    const next = {
+      volume: normalizeVolume(stored?.volume),
+    };
     for (const event of SOUND_EVENTS) {
       next[event.id] = normalizeRow(stored?.[event.id], DEFAULT_SOUND_SETTINGS[event.id]);
     }

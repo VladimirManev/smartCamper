@@ -19,6 +19,20 @@ const SAMPLE_URLS = {
 let sharedCtx = null;
 /** @type {HTMLAudioElement | null} */
 let activeSample = null;
+/** Master volume 0–1 for synth tones and WAV samples (Sounds + Welcome). */
+let masterVolume = 0.8;
+
+/**
+ * @param {number} percent 0–100
+ */
+export function setMasterVolume(percent) {
+  const n = Number(percent);
+  if (!Number.isFinite(n)) return;
+  masterVolume = Math.min(1, Math.max(0, n / 100));
+  if (activeSample) {
+    activeSample.volume = masterVolume;
+  }
+}
 
 function getAudioContext() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -69,6 +83,7 @@ function stopActiveTones() {
 function playSample(url) {
   stopActiveTones();
   const audio = new Audio(url);
+  audio.volume = masterVolume;
   activeSample = audio;
   audio.onended = () => {
     if (activeSample === audio) activeSample = null;
@@ -87,7 +102,7 @@ function playSample(url) {
  */
 function tone(ctx, start, freq, duration, options = {}) {
   const type = options.type || "sine";
-  const peak = options.peak ?? 0.18;
+  const peak = (options.peak ?? 0.18) * masterVolume;
   const attack = Math.min(options.attack ?? 0.03, duration * 0.45);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, start);

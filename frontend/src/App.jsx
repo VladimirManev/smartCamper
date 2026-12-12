@@ -123,6 +123,7 @@ import { WelcomeModalContent } from "./components/WelcomeModalContent";
 import { WelcomeOverlay } from "./components/WelcomeOverlay";
 import {
   loadSoundSettings,
+  normalizeVolume,
   saveSoundSettings,
 } from "./constants/soundSettings";
 import {
@@ -136,6 +137,7 @@ import {
 import {
   playConfiguredSound,
   playTone,
+  setMasterVolume,
   unlockWarningAudio,
 } from "./utils/playWarningSound";
 import { SystemWarningPanel } from "./components/SystemWarningPanel";
@@ -425,6 +427,9 @@ function App() {
   const notificationsMutedRef = useRef(notificationsMuted);
   soundSettingsRef.current = soundSettings;
   notificationsMutedRef.current = notificationsMuted;
+  useEffect(() => {
+    setMasterVolume(soundSettings.volume);
+  }, [soundSettings.volume]);
   const playEventSoundRef = useRef((eventId) => {
     playConfiguredSound(soundSettingsRef.current, eventId, {
       muted: notificationsMutedRef.current,
@@ -447,6 +452,15 @@ function App() {
         [eventId]: { ...prev[eventId], ...patch },
       };
       saveSoundSettings(next);
+      return next;
+    });
+  }, []);
+
+  const updateSoundVolume = useCallback((volume) => {
+    setSoundSettings((prev) => {
+      const next = { ...prev, volume: normalizeVolume(volume) };
+      saveSoundSettings(next);
+      setMasterVolume(next.volume);
       return next;
     });
   }, []);
@@ -1312,6 +1326,7 @@ function App() {
         <SoundsModalContent
           settings={soundSettings}
           onChange={updateSoundSetting}
+          onVolumeChange={updateSoundVolume}
         />
       );
     }

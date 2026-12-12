@@ -1,5 +1,5 @@
 /**
- * Settings → Sounds. Checkbox enables the event; dropdown picks the tone.
+ * Settings → Sounds. Master volume, then checkbox + tone per event.
  * Choosing a tone plays it immediately.
  */
 
@@ -11,10 +11,26 @@ import { playTone } from "../utils/playWarningSound";
  * @param {Object} props
  * @param {import("../constants/soundSettings").DEFAULT_SOUND_SETTINGS} props.settings
  * @param {(eventId: string, patch: { enabled?: boolean, tone?: string }) => void} props.onChange
+ * @param {(volume: number) => void} props.onVolumeChange
  */
-export function SoundsModalContent({ settings, onChange }) {
+export function SoundsModalContent({ settings, onChange, onVolumeChange }) {
   return (
     <div className="sounds-settings">
+      <div className="sounds-settings__volume">
+        <span className="settings-label">Volume</span>
+        <input
+          type="range"
+          className="sounds-settings__volume-slider"
+          min={0}
+          max={100}
+          step={1}
+          value={settings.volume}
+          aria-label="Volume"
+          onChange={(event) => onVolumeChange(Number(event.target.value))}
+          onPointerUp={() => playTone("soft")}
+        />
+        <span className="sounds-settings__volume-value">{settings.volume}%</span>
+      </div>
       {SOUND_EVENTS.map((event) => {
         const row = settings[event.id];
         return (

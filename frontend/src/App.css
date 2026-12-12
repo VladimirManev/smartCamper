@@ -5129,6 +5129,36 @@ button.led-modal-arc-dimmer__bulb.neumorphic-button {
   width: 100%;
 }
 
+.sounds-settings__volume {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 2.2rem;
+}
+
+.sounds-settings__volume .settings-label {
+  flex: 0 0 auto;
+  min-width: 4.5rem;
+}
+
+.sounds-settings__volume-slider {
+  flex: 1;
+  min-width: 0;
+  height: 1.6rem;
+  margin: 0;
+  accent-color: var(--color-accent-blue, #4da3ff);
+  cursor: pointer;
+}
+
+.sounds-settings__volume-value {
+  flex: 0 0 2.75rem;
+  text-align: right;
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .sounds-settings__row {
   display: flex;
   align-items: stretch;
